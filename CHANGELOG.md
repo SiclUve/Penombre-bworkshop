@@ -2,6 +2,7 @@
 
 ## Sommaire
 
+- [0.7.0](#070)
 - [0.6.0](#060)
 - [0.5.2](#052)
 - [0.5.1](#051)
@@ -10,6 +11,17 @@
 - [0.3.0](#030)
 - [0.2.0](#020)
 - [0.1.0](#010)
+
+## 0.7.0
+
+Fork communautaire Bworkshop par **SiclUve** (décembre 2026), basé sur [Pénombre 0.6.0](https://github.com/Sokenzane/Penombre) de **Sokenzane** (GPL-3.0) :
+
+- **Météo & particules d'ambiance 100 % procédurales** : Pluie fine, Neige, Orage (avec éclairs ramifiés), Lucioles, Braises, Pétales et Brume, avec réglage d'intensité (10–100 %)
+- **Météo dynamique** (cycles automatiques avec fondus) et **Météo réelle synchronisée** via Open-Meteo (sans clé API, selon la ville configurée)
+- **Son d'ambiance stéréo procédural** (optionnel) : densité des gouttes liée à l'intensité, tonnerre synchronisé avec les éclairs visuels, et mute automatique si Dofus est réduit
+- **Confort multi-compte & raccourcis** : option *Météo uniquement sur la fenêtre active*, *Afficher la météo même de jour (mode auto)*, et raccourci global Météo (`Ctrl+Alt+M`)
+- **QoL** : nouveau preset *Confort jour* (filtre chaud sans assombrir), menu *Scènes rapides* dans le tray, *Préréglage HUD Dofus 3* en 1 clic pour les zones claires, et *Partage d'ambiance par code* (`PNB1:…`)
+- Suppression de la vérification automatique des mises à jour GitHub (mises à jour gérées via Bworkshop)
 
 ## 0.6.0
 

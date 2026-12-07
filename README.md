@@ -2,21 +2,21 @@
   <img src="assets/logo.png" width="96" alt="Logo de Pénombre">
 </p>
 
-<h1 align="center">Pénombre</h1>
+<h1 align="center">Pénombre — Édition Communautaire (Bworkshop)</h1>
 
 <p align="center">
-  Un <b>mode nuit</b> pour Dofus 3, comme celui de Dofus 1.29.<br>
-  Un petit <code>.exe</code>, rien à installer. Windows 10 et 11 (64 bits).
+  Un <b>mode nuit &amp; overlay météo</b> pour Dofus 3, basé sur le projet original <a href="https://github.com/Sokenzane/Penombre"><b>Pénombre</b> de Sokenzane</a> (GPL-3.0).<br>
+  Un petit <code>.exe</code> autonome, rien à installer. Windows 10 et 11 (64 bits).
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sokenzane/Penombre/releases/latest"><img src="https://img.shields.io/github/v/release/Sokenzane/Penombre?label=t%C3%A9l%C3%A9charger" alt="Dernière version"></a>
-  <a href="https://github.com/Sokenzane/Penombre/actions/workflows/build.yml"><img src="https://github.com/Sokenzane/Penombre/actions/workflows/build.yml/badge.svg" alt="Compilation"></a>
+  <a href="https://github.com/SiclUve/Penombre-bworkshop/releases/latest"><img src="https://img.shields.io/github/v/release/SiclUve/Penombre-bworkshop?label=t%C3%A9l%C3%A9charger" alt="Dernière version"></a>
+  <a href="https://github.com/SiclUve/Penombre-bworkshop/actions/workflows/build.yml"><img src="https://github.com/SiclUve/Penombre-bworkshop/actions/workflows/build.yml/badge.svg" alt="Compilation"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="Licence : GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sokenzane/Penombre/releases/latest/download/Penombre.exe"><b>Télécharger Penombre.exe</b></a>
+  <a href="https://github.com/SiclUve/Penombre-bworkshop/releases/latest/download/Penombre.exe"><b>Télécharger Penombre.exe</b></a>
 </p>
 
 <p align="center">
@@ -52,6 +52,18 @@
 - [Compiler soi-même](#compiler-soi-même)
 - [Contribuer](#contribuer)
 - [Licence](#licence)
+
+## Crédits & modifications (Fork communautaire Bworkshop)
+
+Ce dépôt est un fork communautaire sous licence **GNU GPL v3.0** basé sur **[Pénombre v0.6.0](https://github.com/Sokenzane/Penombre)** créé par **Sokenzane** (`Copyright (C) 2026 Sokenzane`).
+
+### Ajouts de cette édition (décembre 2026, par SiclUve)
+- **Effets météo & ambiances Dofus 100 % procéduraux** (sans aucun asset externe ni modification du client) : *Pluie fine*, *Neige*, *Orage* (avec éclairs ramifiés), *Lucioles*, *Braises* (Brâkmar), *Pétales* (Pandala) et *Brume*.
+- **Mode Météo dynamique** (cycles automatiques avec fondus doux) et **Météo réelle synchronisée via Open-Meteo** (sans clé API, basée sur la ville réglée dans *Horaires*).
+- **Son d'ambiance stéréo procédural** (optionnel) : densité des gouttes et ambiance proportionnelles à l'intensité, **tonnerre synchronisé avec les éclairs visuels**, et **mute automatique** lorsque Dofus est réduit ou masqué.
+- **Météo de jour (mode auto)**, **raccourci clavier Météo** (`Ctrl+Alt+M`), et option **Météo uniquement sur la fenêtre active** (optimisé multi-compte).
+- **QoL supplémentaires** : preset **Confort jour** (anti-lumière bleue sans assombrir), menu **Scènes rapides** dans le tray, **préréglage HUD Dofus 3** en 1 clic pour les zones claires, et **partage d'ambiance par code** (`PNB1:…`).
+- **Vérification automatique des mises à jour GitHub retirée** (les mises à jour sont gérées directement via Bworkshop).
 
 ## C'est quoi ?
 

@@ -1,5 +1,12 @@
-﻿// Pénombre - A night mode for Dofus 3: a click-through filter laid over the game window.
+﻿// Pénombre - A night mode & weather overlay for Dofus 3: a click-through filter laid over the game window.
 // Copyright (C) 2026 Sokenzane
+// Modified (December 2026) by SiclUve (Bworkshop community edition):
+//   - Procedural weather & Dofus ambiance particles (light rain, snow, storm, fireflies, embers, petals, mist)
+//   - Dynamic weather cycles & real weather sync via Open-Meteo (optional)
+//   - Procedural stereo ambient weather audio with lightning-synced thunder (optional, auto-mute when hidden)
+//   - Weather hotkey, daytime/independent weather mode, active-window-only weather option
+//   - Day comfort preset, quick scenes menu, shareable config codes (PNB1), Dofus 3 HUD zones preset
+//   - Disabled built-in GitHub update checker (updates managed via Bworkshop)
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -41,6 +48,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
+using System.Media;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -49,18 +57,18 @@ using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Pénombre")]
-[assembly: AssemblyDescription("A night mode for Dofus 3")]
+[assembly: AssemblyTitle("Pénombre (Bworkshop Edition)")]
+[assembly: AssemblyDescription("A night mode and weather overlay for Dofus 3")]
 [assembly: AssemblyProduct("Pénombre")]
-[assembly: AssemblyCopyright("Copyright (C) 2026 Sokenzane - GPL-3.0")]
-[assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.0")]
+[assembly: AssemblyCopyright("Copyright (C) 2026 Sokenzane, modified by SiclUve (2026) - GPL-3.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyFileVersion("0.7.0.0")]
 
 namespace Penombre
 {
     static partial class Program
     {
-        public const string Version = "0.6.0";
+        public const string Version = "0.7.0";
         public static bool SelfTestMode;   // test build only (src/SelfTest.cs)
         public static string DataOverride; // --data=<folder>: settings and log elsewhere
         public static string InstanceName { get { return SelfTestMode ? "Sokenzane.Penombre.SelfTest" : "Sokenzane.Penombre"; } }
@@ -477,6 +485,70 @@ namespace Penombre
                                     "Ligero" } },
             { "g2",         new[] { "Medium", "Moyen",
                                     "Medio" } },
+            { "weather",    new[] { "Weather", "Météo",
+                                    "Clima" } },
+            { "w0",         new[] { "None", "Aucune",
+                                    "Ninguno" } },
+            { "w1",         new[] { "Light rain", "Pluie fine",
+                                    "Lluvia fina" } },
+            { "w2",         new[] { "Snow", "Neige",
+                                    "Nieve" } },
+            { "w3",         new[] { "Storm", "Orage",
+                                    "Tormenta" } },
+            { "w4",         new[] { "Fireflies", "Lucioles",
+                                    "Luciérnagas" } },
+            { "w5",         new[] { "Embers", "Braises",
+                                    "Brasas" } },
+            { "w6",         new[] { "Petals", "Pétales",
+                                    "Pétalos" } },
+            { "w7",         new[] { "Mist", "Brume",
+                                    "Niebla" } },
+            { "w8",         new[] { "Dynamic (auto cycles)", "Dynamique (cycles auto)",
+                                    "Dinámico (ciclos auto)" } },
+            { "w9",         new[] { "Real weather (Open-Meteo)", "Météo réelle (Open-Meteo)",
+                                    "Clima real (Open-Meteo)" } },
+            { "wOnlyFg",    new[] { "Weather only on the active game window", "Météo uniquement sur la fenêtre active",
+                                    "Clima solo en la ventana activa" } },
+            { "scenes",     new[] { "Scenes", "Scènes",
+                                    "Escenas" } },
+            { "sc0",        new[] { "Rainy night", "Nuit pluvieuse",
+                                    "Noche lluviosa" } },
+            { "sc1",        new[] { "Frigost snow", "Frigost Neige",
+                                    "Nieve de Frigost" } },
+            { "sc2",        new[] { "Brakmar embers", "Brâkmar Braises",
+                                    "Brasas de Brakmar" } },
+            { "sc3",        new[] { "Forest fireflies", "Forêt Lucioles",
+                                    "Bosque de luciérnagas" } },
+            { "sc4",        new[] { "Pandala petals", "Pandala Pétales",
+                                    "Pétalos de Pandala" } },
+            { "sc5",        new[] { "Day comfort", "Confort jour",
+                                    "Confort de día" } },
+            { "zonesDofus", new[] { "Dofus 3 HUD preset", "Préréglage HUD Dofus 3",
+                                    "Preajuste HUD Dofus 3" } },
+            { "copyCode",   new[] { "Copy share code", "Copier le code",
+                                    "Copiar código" } },
+            { "pasteCode",  new[] { "Paste share code", "Coller un code",
+                                    "Pegar código" } },
+            { "codeCopied", new[] { "Share code copied to the clipboard.", "Code d'ambiance copié dans le presse-papiers.",
+                                    "Código copiado al portapapeles." } },
+            { "codeBad",    new[] { "No valid share code (PNB1:…) found in the clipboard.", "Aucun code valide (PNB1:…) trouvé dans le presse-papiers.",
+                                    "No se encontró un código válido (PNB1:…) en el portapapeles." } },
+            { "codeOk",     new[] { "Settings imported from share code.", "Ambiance importée depuis le code.",
+                                    "Ajustes importados desde el código." } },
+            { "wIntensity", new[] { "Weather intensity", "Intensité météo",
+                                    "Intensidad del clima" } },
+            { "wIndep",     new[] { "Show weather even during daytime (auto mode)", "Afficher la météo même de jour (mode auto)",
+                                    "Mostrar clima incluso de día (modo auto)" } },
+            { "wSound",     new[] { "Ambient sound (auto-mute when minimized)", "Son d'ambiance (muet auto si réduit)",
+                                    "Sonido ambiental (silencio auto al minimizar)" } },
+            { "wVolume",    new[] { "Sound volume", "Volume sonore",
+                                    "Volumen del sonido" } },
+            { "wChecking",  new[] { "Fetching weather…", "Récupération météo…",
+                                    "Consultando clima…" } },
+            { "wFailed",    new[] { "Weather unavailable", "Météo indisponible",
+                                    "Clima no disponible" } },
+            { "wCalm",      new[] { "Calm", "Temps calme",
+                                    "Calma" } },
             { "accounts",   new[] { "Accounts", "Comptes",
                                     "Cuentas" } },
             { "noAccount",  new[] { "No Dofus window", "Aucune fenêtre Dofus",
@@ -547,6 +619,8 @@ namespace Penombre
                                     "Noche cerrada" } },
             { "p4",         new[] { "Old-school night", "Nuit d'antan",
                                     "Noche de antaño" } },
+            { "p5",         new[] { "Day comfort", "Confort jour",
+                                    "Confort de día" } },
             // Settings window - pages
             { "tMood",      new[] { "Mood", "Ambiance",
                                     "Ambiente" } },
@@ -724,6 +798,8 @@ namespace Penombre
                                     "Viñeta siguiente" } },
             { "hkPeek",     new[] { "Peek (hold: game without filter)", "Coup d'œil (maintenir : jeu sans filtre)",
                                     "Vistazo (mantener: juego sin filtro)" } },
+            { "hkWeather",  new[] { "Next weather", "Météo suivante",
+                                    "Siguiente clima" } },
             { "hkNone",     new[] { "none", "aucun",
                                     "ninguno" } },
             { "hkBusy",     new[] { "unavailable", "indisponible",
@@ -824,6 +900,7 @@ namespace Penombre
             new Preset("p2", 0.72f, 0.80f, new[] { 1.08f, 0.86f, 0.96f }, new[] { 0.03f, 0.00f, 0.03f }, Color.FromArgb(70, 34, 80)),
             new Preset("p3", 0.38f, 0.50f, new[] { 0.85f, 0.90f, 1.10f }, new[] { 0.00f, 0.00f, 0.01f }, Color.FromArgb(0, 0, 8)),
             new Preset("p4", 0.62f, 0.90f, new[] { 0.70f, 0.78f, 1.00f }, new[] { 0.00f, 0.00f, 0.02f }, Color.FromArgb(20, 24, 60)),
+            new Preset("p5", 0.96f, 0.93f, new[] { 1.04f, 0.98f, 0.84f }, new[] { 0.01f, 0.005f, 0.00f }, Color.FromArgb(90, 68, 32)),
         };
 
         public static int CustomIndex { get { return All.Length; } }
@@ -1154,14 +1231,14 @@ namespace Penombre
 
     static class Shortcuts
     {
-        public const int Toggle = 0, Auto = 1, Preset = 2, Up = 3, Down = 4, Vignette = 5, Peek = 6, Count = 7;
-        public static readonly string[] Keys_ = { "hkToggle", "hkAuto", "hkPreset", "hkUp", "hkDown", "hkVignette", "hkPeek" };
-        public static readonly string[] SettingNames = { "toggle", "auto", "preset", "up", "down", "vignette", "peek" };
+        public const int Toggle = 0, Auto = 1, Preset = 2, Up = 3, Down = 4, Vignette = 5, Peek = 6, Weather = 7, Count = 8;
+        public static readonly string[] Keys_ = { "hkToggle", "hkAuto", "hkPreset", "hkUp", "hkDown", "hkVignette", "hkPeek", "hkWeather" };
+        public static readonly string[] SettingNames = { "toggle", "auto", "preset", "up", "down", "vignette", "peek", "weather" };
 
         public static Keys[] Defaults()
         {
             const Keys ca = Keys.Control | Keys.Alt;
-            return new[] { ca | Keys.N, ca | Keys.A, ca | Keys.P, ca | Keys.PageUp, ca | Keys.PageDown, ca | Keys.V, ca | Keys.C };
+            return new[] { ca | Keys.N, ca | Keys.A, ca | Keys.P, ca | Keys.PageUp, ca | Keys.PageDown, ca | Keys.V, ca | Keys.C, ca | Keys.M };
         }
 
         public static string Format(Keys k)
@@ -1243,6 +1320,12 @@ namespace Penombre
         public static int Vignette = 1;
         public static Color VignetteColor = DefaultVignetteColor;
         public static int Grain = 0;
+        public static int Weather = 0;              // 0 none, 1 rain, 2 snow, 3 storm, 4 fireflies, 5 embers, 6 petals, 7 mist, 8 dynamic, 9 real
+        public static int WeatherIntensity = 60;    // 10..100
+        public static bool WeatherIndependent = true; // show weather even during daytime (auto mode)
+        public static bool WeatherOnlyForeground = false; // render weather only on active game window
+        public static bool WeatherSound = false;    // optional procedural ambient sound
+        public static int WeatherVolume = 35;       // 5..100
         public static string ProcessName = "Dofus";
 
         public static bool Auto = false;
@@ -1260,7 +1343,7 @@ namespace Penombre
         public static int TrayIcon = 0;             // 0 moon egg, 1 watcher egg, 2 round moon
         public static bool TrayIconAuto = true;     // the icon follows the sky of the automatic mode
         public static int TrayIconColor = 0;        // otherwise, the picture kept while the filter is on (TrayIcons.Night / Twilight / Day)
-        public static bool CheckUpdates = true;     // asks GitHub once a day whether a newer version exists
+        public static bool CheckUpdates = false;    // disabled: updates are managed via Bworkshop
         public static bool DuskTint = true;
         public static string Language = "";         // "" = the Windows language, else "en", "fr" or "es"         // automatic mode: the Dusk colours at sunset and sunrise
 
@@ -1405,6 +1488,12 @@ namespace Penombre
                     case "vignette": if (int.TryParse(v, out n) && n >= 0 && n <= 3) Vignette = n; break;
                     case "vignetteColor": VignetteColor = ParseColor(v, DefaultVignetteColor); break;
                     case "grain": if (int.TryParse(v, out n) && n >= 0 && n <= 2) Grain = n; break;
+                    case "weather": if (int.TryParse(v, out n) && n >= 0 && n < WeatherEngine.ModeCount) Weather = n; break;
+                    case "weatherIntensity": if (int.TryParse(v, out n)) WeatherIntensity = Math.Max(10, Math.Min(100, n)); break;
+                    case "weatherIndependent": WeatherIndependent = v != "0"; break;
+                    case "weatherOnlyFg": WeatherOnlyForeground = v == "1"; break;
+                    case "weatherSound": WeatherSound = v == "1"; break;
+                    case "weatherVolume": if (int.TryParse(v, out n)) WeatherVolume = Math.Max(5, Math.Min(100, n)); break;
                     case "process": if (v.Length > 0) ProcessName = v; break;
                     case "auto": Auto = v == "1"; break;
                     case "sun": SunMode = v == "1"; break;
@@ -1477,6 +1566,12 @@ namespace Penombre
                 "vignette=" + Vignette,
                 "vignetteColor=" + ColorToString(VignetteColor),
                 "grain=" + Grain,
+                "weather=" + Weather,
+                "weatherIntensity=" + WeatherIntensity,
+                "weatherIndependent=" + (WeatherIndependent ? "1" : "0"),
+                "weatherOnlyFg=" + (WeatherOnlyForeground ? "1" : "0"),
+                "weatherSound=" + (WeatherSound ? "1" : "0"),
+                "weatherVolume=" + WeatherVolume,
                 "process=" + ProcessName,
                 "auto=" + (Auto ? "1" : "0"),
                 "sun=" + (SunMode ? "1" : "0"),
@@ -1562,56 +1657,91 @@ namespace Penombre
             }
         }
 
-    }
-
-    // ================================================================ Updates
-
-    // Asks GitHub for the latest release (the only time Pénombre goes online). Nothing is
-    // downloaded: a newer version is only announced, with a link to its page.
-    static class Updates
-    {
-        const string Api = "https://api.github.com/repos/Sokenzane/Penombre/releases/latest";
-        public const string Page = "https://github.com/Sokenzane/Penombre/releases/latest";
-        public enum State { None, Checking, UpToDate, Newer, Failed }
-
-        public static State Status = State.None;
-        public static string Latest;          // version of the latest release, once known
-        public static event Action Changed;   // raised on the UI thread
-
-        public static void Check()
+        // Compact share code (PNB1:<base64>) for sharing mood + weather + zones on Discord/guild.
+        public static string ExportShareCode()
         {
-            if (Status == State.Checking) return;
-            Status = State.Checking;
-            Raise();
-            var ui = System.Threading.SynchronizationContext.Current;
-            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            var zones = new List<string>();
+            foreach (Zone z in Zones) zones.Add(z.Serialize());
+            string raw = string.Join("\n", new[]
             {
-                string tag = null;
-                try
-                {
-                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
-                    var req = (HttpWebRequest)WebRequest.Create(Api);
-                    req.UserAgent = "Penombre/" + Program.Version;
-                    req.Accept = "application/vnd.github+json";
-                    req.Timeout = req.ReadWriteTimeout = 10000;
-                    using (WebResponse resp = req.GetResponse())
-                    using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                        tag = ParseTag(reader.ReadToEnd());
-                }
-                catch (Exception ex) { Log.Info("Update check failed: " + ex.Message); }
-                ui.Post(__ =>
-                {
-                    Latest = tag;
-                    Status = tag == null ? State.Failed : IsNewer(tag, Program.Version) ? State.Newer : State.UpToDate;
-                    if (Status == State.Newer) Log.Info("Newer version available: " + tag);
-                    Raise();
-                }, null);
+                "preset=" + PresetIndex,
+                "intensity=" + Intensity,
+                "vignette=" + Vignette,
+                "vignetteColor=" + ColorToString(VignetteColor),
+                "grain=" + Grain,
+                "weather=" + Weather,
+                "weatherIntensity=" + WeatherIntensity,
+                "weatherIndependent=" + (WeatherIndependent ? "1" : "0"),
+                "custom=" + CustomBrightness + "," + CustomSaturation + "," + CustomTemperature + "," + CustomLift,
+                "zonesEnabled=" + (ZonesEnabled ? "1" : "0"),
+                "zones2=" + string.Join(";", zones.ToArray()),
             });
+            return "PNB1:" + Convert.ToBase64String(Encoding.UTF8.GetBytes(raw));
         }
 
-        static void Raise() { if (Changed != null) Changed(); }
+        public static bool ImportShareCode(string code)
+        {
+            if (string.IsNullOrEmpty(code)) return false;
+            code = code.Trim();
+            if (!code.StartsWith("PNB1:")) return false;
+            try
+            {
+                string raw = Encoding.UTF8.GetString(Convert.FromBase64String(code.Substring(5).Trim()));
+                string[] lines = raw.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                bool any = false;
+                var newZones = new List<Zone>();
+                bool hasZones = false;
+                foreach (string line in lines)
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq <= 0) continue;
+                    string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
+                    int n;
+                    switch (k)
+                    {
+                        case "preset": if (int.TryParse(v, out n) && n >= 0 && n < Preset.Count) { PresetIndex = n; any = true; } break;
+                        case "intensity": if (int.TryParse(v, out n)) { Intensity = ClampIntensity(n); any = true; } break;
+                        case "vignette": if (int.TryParse(v, out n) && n >= 0 && n <= 3) { Vignette = n; any = true; } break;
+                        case "vignetteColor": VignetteColor = ParseColor(v, DefaultVignetteColor); any = true; break;
+                        case "grain": if (int.TryParse(v, out n) && n >= 0 && n <= 2) { Grain = n; any = true; } break;
+                        case "weather": if (int.TryParse(v, out n) && n >= 0 && n < WeatherEngine.ModeCount) { Weather = n; any = true; } break;
+                        case "weatherIntensity": if (int.TryParse(v, out n)) { WeatherIntensity = Math.Max(10, Math.Min(100, n)); any = true; } break;
+                        case "weatherIndependent": WeatherIndependent = v != "0"; any = true; break;
+                        case "custom": ParseCustom(v); any = true; break;
+                        case "zonesEnabled": ZonesEnabled = v == "1"; any = true; break;
+                        case "zones2":
+                            hasZones = true;
+                            foreach (string z in v.Split(';')) { Zone zone = Zone.Parse(z); if (zone != null) newZones.Add(zone); }
+                            break;
+                    }
+                }
+                if (hasZones) Zones = newZones;
+                return any;
+            }
+            catch { return false; }
+        }
 
-        // "tag_name": "v0.5.2" -> "0.5.2"
+        // Standard Dofus 3 HUD zones (bottom-left chat + bottom-center spell/HP bar), anchored to bottom.
+        public static void ApplyDofus3HudZones()
+        {
+            Zones = new List<Zone>
+            {
+                new Zone { Ax = 0, Ay = 2, X = 12, Y = 810, W = 430, H = 258, RefW = 1920, RefH = 1080 }, // Chat bottom-left
+                new Zone { Ax = 1, Ay = 2, X = 540, Y = 955, W = 840, H = 115, RefW = 1920, RefH = 1080 }, // Spells & HP bottom-center
+            };
+            ZonesEnabled = true;
+            ZonesAnchored = true;
+            ZonesScale = true;
+        }
+
+    }
+
+    // ================================================================ Updates (disabled for Bworkshop)
+
+    // Built-in GitHub update checks are disabled in this community fork (updates are managed via Bworkshop).
+    // ParseTag and IsNewer are kept for SelfTest.cs compatibility.
+    static class Updates
+    {
         public static string ParseTag(string json)
         {
             Match m = Regex.Match(json ?? "", "\"tag_name\"\\s*:\\s*\"v?([0-9][0-9.]*)");
@@ -1622,12 +1752,6 @@ namespace Penombre
         {
             Version a, b;
             return Version.TryParse(latest, out a) && Version.TryParse(current, out b) && a > b;
-        }
-
-        public static void OpenPage()
-        {
-            try { Process.Start(Page); }
-            catch (Exception ex) { Log.Error("Open the release page", ex); }
         }
     }
 
@@ -1878,6 +2002,1302 @@ namespace Penombre
         }
     }
 
+    // Resolves the active weather effect (manual, Dofus themes, dynamic cycles, or real Open-Meteo weather).
+    static class WeatherEngine
+    {
+        public const int ModeNone = 0, ModeRain = 1, ModeSnow = 2, ModeStorm = 3,
+                         ModeFireflies = 4, ModeEmbers = 5, ModePetals = 6, ModeMist = 7,
+                         ModeDynamic = 8, ModeReal = 9, ModeCount = 10;
+        const int RealRefreshMs = 30 * 60 * 1000; // 30 minutes
+        const float FadeDuration = 5.0f;
+
+        static readonly Random rnd = new Random();
+        static readonly int[] DynSequence = { ModeRain, ModeNone, ModeRain, ModeStorm, ModeRain, ModeNone };
+
+        static int dynIndex;
+        static float dynTimer = 110f;
+        static int activeMode;
+        static float activeFade;
+        static int lastSetting = -1;
+
+        // Open-Meteo real weather state
+        static int realMode;
+        static int realWmo = -1;
+        static bool realFetching;
+        static bool realFailed;
+        static long lastRealFetch = -RealRefreshMs;
+        static string lastCoordsKey = "";
+
+        public static int EffectiveMode { get { return activeMode; } }
+        public static float EffectiveFade { get { return activeFade; } }
+
+        public static void Step(float dt, long nowMs)
+        {
+            if (dt < 0) dt = 0;
+            if (dt > 0.25f) dt = 0.25f;
+
+            int setting = Settings.Weather;
+            if (setting != lastSetting)
+            {
+                lastSetting = setting;
+                if (setting == ModeDynamic)
+                {
+                    dynIndex = 0;
+                    dynTimer = 95f + (float)rnd.NextDouble() * 55f;
+                    activeMode = DynSequence[0];
+                    activeFade = 0.05f;
+                }
+                else if (setting == ModeReal)
+                {
+                    RequestRealFetch(nowMs, true);
+                }
+            }
+
+            int targetMode;
+            if (setting >= ModeNone && setting <= ModeMist)
+            {
+                targetMode = setting;
+                if (targetMode == ModeNone) { activeMode = ModeNone; activeFade = 0f; return; }
+                activeMode = targetMode;
+                activeFade = 1f;
+                return;
+            }
+
+            if (setting == ModeDynamic)
+            {
+                dynTimer -= dt;
+                if (dynTimer <= 0f)
+                {
+                    dynIndex = (dynIndex + 1) % DynSequence.Length;
+                    int next = DynSequence[dynIndex];
+                    dynTimer = next == ModeNone ? (45f + (float)rnd.NextDouble() * 45f)
+                             : next == ModeStorm ? (65f + (float)rnd.NextDouble() * 45f)
+                             : (85f + (float)rnd.NextDouble() * 65f);
+                }
+                targetMode = DynSequence[dynIndex];
+            }
+            else // ModeReal
+            {
+                string coords = Settings.SunLat.ToString("0.00", CultureInfo.InvariantCulture) + "," + Settings.SunLon.ToString("0.00", CultureInfo.InvariantCulture);
+                if (coords != lastCoordsKey || nowMs - lastRealFetch >= RealRefreshMs)
+                    RequestRealFetch(nowMs, coords != lastCoordsKey);
+                targetMode = realMode;
+            }
+
+            // Smooth crossfade between phases
+            if (activeMode == targetMode)
+            {
+                if (activeMode == ModeNone) activeFade = 0f;
+                else activeFade = Math.Min(1f, activeFade + dt / FadeDuration);
+            }
+            else if (activeMode == ModeNone)
+            {
+                activeMode = targetMode;
+                activeFade = Math.Min(1f, dt / FadeDuration);
+            }
+            else
+            {
+                activeFade = Math.Max(0f, activeFade - dt / FadeDuration);
+                if (activeFade <= 0.001f)
+                {
+                    activeMode = targetMode;
+                    activeFade = 0f;
+                }
+            }
+        }
+
+        public static string StatusText()
+        {
+            if (Settings.Weather == ModeDynamic)
+                return ModeLabel(activeMode == ModeNone ? ModeNone : activeMode);
+            if (Settings.Weather == ModeReal)
+            {
+                string city = string.IsNullOrEmpty(Settings.SunCity) ? "" : Settings.SunCity + " : ";
+                if (realFetching && realWmo < 0) return city + T.S("wChecking");
+                if (realFailed && realWmo < 0) return city + T.S("wFailed");
+                return city + ModeLabel(realMode);
+            }
+            return "";
+        }
+
+        static string ModeLabel(int m)
+        {
+            if (m >= ModeRain && m <= ModeMist) return T.S("w" + m);
+            return T.S("wCalm");
+        }
+
+        static void RequestRealFetch(long nowMs, bool force)
+        {
+            if (realFetching) return;
+            string lat = Settings.SunLat.ToString("0.####", CultureInfo.InvariantCulture);
+            string lon = Settings.SunLon.ToString("0.####", CultureInfo.InvariantCulture);
+            string coords = Settings.SunLat.ToString("0.00", CultureInfo.InvariantCulture) + "," + Settings.SunLon.ToString("0.00", CultureInfo.InvariantCulture);
+            if (!force && coords == lastCoordsKey && nowMs - lastRealFetch < RealRefreshMs) return;
+
+            realFetching = true;
+            lastCoordsKey = coords;
+            lastRealFetch = nowMs;
+            string url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=weather_code";
+
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                int wmo = -1;
+                try
+                {
+                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.UserAgent = "Penombre/" + Program.Version;
+                    req.Timeout = req.ReadWriteTimeout = 10000;
+                    using (WebResponse resp = req.GetResponse())
+                    using (var reader = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        string json = reader.ReadToEnd();
+                        Match m = Regex.Match(json, "\"current\"\\s*:\\s*\\{[^}]*\"weather_code\"\\s*:\\s*([0-9]+)");
+                        if (!m.Success) m = Regex.Match(json, "\"weather_code\"\\s*:\\s*([0-9]+)");
+                        if (m.Success) int.TryParse(m.Groups[1].Value, out wmo);
+                    }
+                }
+                catch (Exception ex) { Log.Info("Open-Meteo fetch failed: " + ex.Message); }
+
+                if (wmo >= 0)
+                {
+                    realWmo = wmo;
+                    realMode = MapWmo(wmo);
+                    realFailed = false;
+                    Log.Info("Open-Meteo WMO=" + wmo + " -> mode=" + realMode);
+                }
+                else
+                {
+                    realFailed = true;
+                }
+                realFetching = false;
+            });
+        }
+
+        public static int MapWmo(int code)
+        {
+            if (code >= 95 && code <= 99) return ModeStorm;
+            if ((code >= 71 && code <= 77) || code == 85 || code == 86) return ModeSnow;
+            if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return ModeRain;
+            return ModeNone;
+        }
+    }
+
+    // Optional procedural ambient weather audio (stereo 16-bit PCM WAV loop + lightning-synced thunder via waveOut).
+    static class WeatherAudio
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        struct WAVEFORMATEX
+        {
+            public ushort wFormatTag, nChannels;
+            public uint nSamplesPerSec, nAvgBytesPerSec;
+            public ushort nBlockAlign, wBitsPerSample, cbSize;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct WAVEHDR
+        {
+            public IntPtr lpData;
+            public uint dwBufferLength, dwBytesRecorded;
+            public IntPtr dwUser;
+            public uint dwFlags, dwLoops;
+            public IntPtr lpNext, reserved;
+        }
+
+        [DllImport("winmm.dll")] static extern int waveOutOpen(out IntPtr hwo, uint deviceId, ref WAVEFORMATEX fmt, IntPtr cb, IntPtr inst, uint flags);
+        [DllImport("winmm.dll")] static extern int waveOutPrepareHeader(IntPtr hwo, ref WAVEHDR hdr, int size);
+        [DllImport("winmm.dll")] static extern int waveOutWrite(IntPtr hwo, ref WAVEHDR hdr, int size);
+        [DllImport("winmm.dll")] static extern int waveOutUnprepareHeader(IntPtr hwo, ref WAVEHDR hdr, int size);
+        [DllImport("winmm.dll")] static extern int waveOutClose(IntPtr hwo);
+
+        static SoundPlayer player;
+        static MemoryStream stream;
+        static int playingMode;
+        static int playingVolume;
+        static int playingIntensity;
+        static volatile bool playing;
+        static int thunderCounter;
+
+        public static void Update(int effectiveMode, float fade, bool anyVisible)
+        {
+            bool want = Settings.WeatherSound && anyVisible && effectiveMode > 0 && fade > 0.08f;
+            if (!want)
+            {
+                if (playing) Stop();
+                return;
+            }
+
+            int vol = Settings.WeatherVolume;
+            int inten = Settings.WeatherIntensity;
+            if (!playing || effectiveMode != playingMode || vol != playingVolume || inten != playingIntensity)
+            {
+                Start(effectiveMode, vol, inten);
+            }
+        }
+
+        // Triggered by WeatherWindow when a visual lightning flash occurs: plays synced thunder 0.45-1.35s later!
+        public static void TriggerThunder(float strength, float pan01)
+        {
+            if (!playing || !Settings.WeatherSound) return;
+            float vol = Settings.WeatherVolume / 100f;
+            float k = Settings.WeatherIntensity / 100f;
+            int seed = System.Threading.Interlocked.Increment(ref thunderCounter) * 7919 + Environment.TickCount;
+            int delayMs = 450 + (Math.Abs(seed) % 900); // realistic light-to-sound delay
+
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                System.Threading.Thread.Sleep(delayMs);
+                if (!playing || !Settings.WeatherSound) return;
+                try { PlayThunderPcm(BuildThunderPcm(vol, k, strength, pan01, seed), 22050); }
+                catch { }
+            });
+        }
+
+        static void PlayThunderPcm(byte[] pcm, int sampleRate)
+        {
+            var fmt = new WAVEFORMATEX
+            {
+                wFormatTag = 1, // PCM
+                nChannels = 2,
+                nSamplesPerSec = (uint)sampleRate,
+                wBitsPerSample = 16,
+                nBlockAlign = 4,
+                nAvgBytesPerSec = (uint)(sampleRate * 4),
+                cbSize = 0,
+            };
+            IntPtr hwo;
+            if (waveOutOpen(out hwo, 0xFFFFFFFFu /* WAVE_MAPPER */, ref fmt, IntPtr.Zero, IntPtr.Zero, 0) != 0) return;
+            GCHandle pin = GCHandle.Alloc(pcm, GCHandleType.Pinned);
+            var hdr = new WAVEHDR { lpData = pin.AddrOfPinnedObject(), dwBufferLength = (uint)pcm.Length };
+            int hdrSize = Marshal.SizeOf(typeof(WAVEHDR));
+            try
+            {
+                if (waveOutPrepareHeader(hwo, ref hdr, hdrSize) == 0)
+                {
+                    if (waveOutWrite(hwo, ref hdr, hdrSize) == 0)
+                    {
+                        int waitMs = (int)(pcm.Length / (sampleRate * 4.0) * 1000.0) + 120;
+                        int elapsed = 0;
+                        while (elapsed < waitMs && playing) { System.Threading.Thread.Sleep(80); elapsed += 80; }
+                    }
+                    waveOutUnprepareHeader(hwo, ref hdr, hdrSize);
+                }
+            }
+            finally
+            {
+                pin.Free();
+                waveOutClose(hwo);
+            }
+        }
+
+        static byte[] BuildThunderPcm(float vol, float k, float strength, float pan, int seed)
+        {
+            const int sampleRate = 22050;
+            float dur = 3.8f + (Math.Abs(seed) % 1400) / 1000f;
+            int durSamples = (int)(dur * sampleRate);
+            var rnd = new Random(seed);
+            var thBuf = new float[durSamples];
+
+            int segCount = 18 + rnd.Next(10);
+            for (int s = 0; s < segCount; s++)
+            {
+                float frac = (float)Math.Pow(s / (float)segCount, 1.35);
+                int segStart = (int)(frac * durSamples * 0.70f) + rnd.Next(0, (int)(sampleRate * 0.08f));
+                int segLen = (int)(sampleRate * (0.18f + frac * 0.90f + (float)rnd.NextDouble() * 0.42f));
+                if (segStart >= durSamples) continue;
+
+                float cutoff = (0.28f * (1f - frac) * (1f - frac) + 0.014f) * (0.75f + 0.45f * k);
+                float segAmp = (1f - frac * 0.55f) * (0.35f + 0.85f * (float)rnd.NextDouble());
+                if (s == 0 && k >= 0.40f) { cutoff = Math.Min(0.45f, cutoff * 1.9f); segAmp *= 1.35f; }
+
+                float f1 = 0f, f2 = 0f, f3 = 0f;
+                int maxJ = Math.Min(segLen, durSamples - segStart);
+                float attackSamples = Math.Max(8f, sampleRate * (0.004f + frac * 0.035f));
+                for (int j = 0; j < maxJ; j++)
+                {
+                    float u = j / (float)segLen;
+                    float env = Math.Min(1f, j / attackSamples) * (float)Math.Exp(-u * (3.2f + (1f - frac) * 2.5f));
+                    float wn = (float)(rnd.NextDouble() * 2.0 - 1.0);
+                    f1 += cutoff * (wn - f1);
+                    f2 += cutoff * (f1 - f2);
+                    f3 += (cutoff * 0.75f) * (f2 - f3);
+                    float raw = s < 3 ? (f1 * 0.32f + f3 * 2.6f) : (f2 * 0.55f + f3 * 3.4f);
+                    thBuf[segStart + j] += raw * env * segAmp;
+                }
+            }
+
+            float peak = 0.001f;
+            for (int j = 0; j < durSamples; j++) { float a = Math.Abs(thBuf[j]); if (a > peak) peak = a; }
+            float norm = (1.15f / peak) * vol * strength * (0.38f + 0.72f * k);
+            int delayR = (int)(sampleRate * 0.022f);
+            int echoDelay = (int)(sampleRate * 0.34f);
+
+            var pcm = new byte[durSamples * 4];
+            using (var ms = new MemoryStream(pcm))
+            using (var bw = new BinaryWriter(ms))
+            {
+                for (int j = 0; j < durSamples; j++)
+                {
+                    float fadeEnd = j > durSamples - 4000 ? (durSamples - j) / 4000f : 1f;
+                    float sig = thBuf[j] * norm * fadeEnd;
+                    float echo = j >= echoDelay ? thBuf[j - echoDelay] * norm * 0.28f * fadeEnd : 0f;
+                    float sigR = j >= delayR ? thBuf[j - delayR] * norm * fadeEnd : 0f;
+                    float sL = (float)Math.Tanh(sig * (1.0f - pan * 0.50f) + echo * 0.45f);
+                    float sR = (float)Math.Tanh(sigR * (0.50f + pan * 0.50f) + echo * 0.55f);
+                    bw.Write((short)(sL * 32000f));
+                    bw.Write((short)(sR * 32000f));
+                }
+            }
+            return pcm;
+        }
+
+        static void Start(int mode, int volume, int intensity)
+        {
+            Stop();
+            try
+            {
+                byte[] wav = BuildWav(mode, volume / 100f, intensity / 100f);
+                stream = new MemoryStream(wav);
+                player = new SoundPlayer(stream);
+                player.PlayLooping();
+                playingMode = mode;
+                playingVolume = volume;
+                playingIntensity = intensity;
+                playing = true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("WeatherAudio", ex);
+                Stop();
+            }
+        }
+
+        public static void Stop()
+        {
+            playing = false;
+            playingMode = 0;
+            if (player != null) { try { player.Stop(); player.Dispose(); } catch { } player = null; }
+            if (stream != null) { try { stream.Dispose(); } catch { } stream = null; }
+        }
+
+        struct PinkState
+        {
+            public float b0, b1, b2, b3, b4, b5, b6;
+            public float Next(float white)
+            {
+                b0 = 0.99886f * b0 + white * 0.0555179f;
+                b1 = 0.99332f * b1 + white * 0.0750759f;
+                b2 = 0.96900f * b2 + white * 0.1538520f;
+                b3 = 0.86650f * b3 + white * 0.3104856f;
+                b4 = 0.55000f * b4 + white * 0.5329522f;
+                b5 = -0.7616f * b5 - white * 0.0168980f;
+                float p = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362f) * 0.11f;
+                b6 = white * 0.115926f;
+                return p;
+            }
+        }
+
+        // Synthesizes a seamless loopable 16-bit STEREO PCM WAV (22050 Hz) for the continuous ambient bed.
+        // Storm thunder is played separately via waveOut, synced to each visual lightning flash!
+        static byte[] BuildWav(int mode, float vol, float k)
+        {
+            const int sampleRate = 22050;
+            int seconds = 10;
+            int crossSamples = (int)(sampleRate * 1.0f);
+            int totalSamples = sampleRate * seconds;
+            int genSamples = totalSamples + crossSamples;
+
+            var bufL = new float[genSamples];
+            var bufR = new float[genSamples];
+            var rnd = new Random(mode * 7919 + (int)(k * 100) * 31 + 1337);
+
+            var pinkL = new PinkState();
+            var pinkR = new PinkState();
+            float lpL = 0, lpR = 0, lp2L = 0, lp2R = 0;
+            float hpL = 0, hpR = 0;
+
+            bool isRain = mode == WeatherEngine.ModeRain || mode == WeatherEngine.ModeStorm;
+            float bedCurve = k * k;
+            float bedGain = vol * (isRain
+                ? (mode == WeatherEngine.ModeStorm ? (0.035f + 0.34f * bedCurve) : (0.015f + 0.24f * bedCurve))
+                : mode == WeatherEngine.ModeEmbers
+                    ? (0.08f + 0.20f * k)
+                    : (0.09f + 0.22f * k));
+
+            for (int i = 0; i < genSamples; i++)
+            {
+                float wL = (float)(rnd.NextDouble() * 2.0 - 1.0);
+                float wR = (float)(rnd.NextDouble() * 2.0 - 1.0);
+                float pL = pinkL.Next(wL);
+                float pR = pinkR.Next(wR);
+                float t = i / (float)sampleRate;
+
+                float sL, sR;
+                if (isRain)
+                {
+                    float cut = mode == WeatherEngine.ModeStorm ? (0.14f + 0.20f * k) : (0.10f + 0.16f * k);
+                    lpL += cut * (pL - lpL);
+                    lpR += cut * (pR - lpR);
+                    hpL += 0.38f * (wL - hpL);
+                    hpR += 0.38f * (wR - hpR);
+                    float sprayL = (wL - hpL) * (0.04f + 0.10f * k);
+                    float sprayR = (wR - hpR) * (0.04f + 0.10f * k);
+
+                    float swellL = 0.90f + 0.10f * (float)Math.Sin(2.0 * Math.PI * 2.0 * t / seconds);
+                    float swellR = 0.90f + 0.10f * (float)Math.Sin(2.0 * Math.PI * 2.0 * t / seconds + 1.1);
+                    sL = (lpL * 0.88f + pL * 0.18f + sprayL) * swellL;
+                    sR = (lpR * 0.88f + pR * 0.18f + sprayR) * swellR;
+                }
+                else if (mode == WeatherEngine.ModeEmbers)
+                {
+                    // Warm low hearth rumble
+                    lpL += 0.04f * (pL - lpL);
+                    lpR += 0.04f * (pR - lpR);
+                    sL = lpL * 1.9f;
+                    sR = lpR * 1.9f;
+                }
+                else
+                {
+                    // Soft undulating breeze (Snow, Fireflies, Petals, Mist)
+                    float waveL = 0.55f + 0.45f * (float)Math.Sin(2.0 * Math.PI * t / seconds);
+                    float waveR = 0.55f + 0.45f * (float)Math.Sin(2.0 * Math.PI * t / seconds + 0.9);
+                    float cutL = (0.022f + 0.042f * k) * (0.6f + 0.6f * waveL);
+                    float cutR = (0.022f + 0.042f * k) * (0.6f + 0.6f * waveR);
+                    lpL += cutL * (pL - lpL);
+                    lp2L += cutL * 0.7f * (lpL - lp2L);
+                    lpR += cutR * (pR - lpR);
+                    lp2R += cutR * 0.7f * (lpR - lp2R);
+                    sL = lp2L * 2.6f * waveL;
+                    sR = lp2R * 2.6f * waveR;
+                }
+
+                bufL[i] = sL * bedGain;
+                bufR[i] = sR * bedGain;
+            }
+
+            // Individual stereo raindrops (rain & storm)
+            if (isRain)
+            {
+                float dropsPerSec = mode == WeatherEngine.ModeStorm
+                    ? (5f + 125f * k * k)
+                    : (3f + 82f * k * k);
+                int dropCount = Math.Max(8, (int)Math.Round(dropsPerSec * seconds));
+
+                for (int d = 0; d < dropCount; d++)
+                {
+                    int start = rnd.Next(0, genSamples - 340);
+                    bool big = rnd.NextDouble() < (0.20 + 0.25 * k);
+                    int len = big ? (130 + rnd.Next(150)) : (50 + rnd.Next(85));
+                    float f0 = big ? (420f + (float)rnd.NextDouble() * 480f) : (900f + (float)rnd.NextDouble() * 1600f);
+                    float fSweep = big ? 1.55f : 1.25f;
+                    float amp = (big ? 0.085f : 0.048f) * (0.65f + 0.55f * (float)rnd.NextDouble()) * vol * (0.70f + 0.30f * k);
+                    float pan = (float)rnd.NextDouble();
+                    float gL = (1f - pan * 0.82f) * amp;
+                    float gR = (0.18f + pan * 0.82f) * amp;
+
+                    float phase = 0f;
+                    float nLp = 0f;
+                    for (int j = 0; j < len; j++)
+                    {
+                        float u = j / (float)len;
+                        float env = (float)(Math.Min(1.0, j / 6.0) * Math.Exp(-u * 4.8));
+                        float freq = f0 * (1f + (fSweep - 1f) * u);
+                        phase += (float)(2.0 * Math.PI * freq / sampleRate);
+                        float wn = (float)(rnd.NextDouble() * 2.0 - 1.0);
+                        nLp += 0.35f * (wn - nLp);
+                        float sig = ((float)Math.Sin(phase) * 0.55f + nLp * 0.65f) * env;
+                        bufL[start + j] += sig * gL;
+                        bufR[start + j] += sig * gR;
+                    }
+                }
+            }
+            else if (mode == WeatherEngine.ModeEmbers)
+            {
+                // Subtle warm fire crackles
+                int pops = Math.Max(10, (int)((8f + 26f * k) * seconds));
+                for (int d = 0; d < pops; d++)
+                {
+                    int start = rnd.Next(0, genSamples - 120);
+                    int len = 18 + rnd.Next(45);
+                    float amp = (0.04f + (float)rnd.NextDouble() * 0.06f) * vol * (0.5f + 0.5f * k);
+                    float pan = (float)rnd.NextDouble();
+                    for (int j = 0; j < len; j++)
+                    {
+                        float env = (float)Math.Exp(-j / (len * 0.25));
+                        float sig = (float)(rnd.NextDouble() * 2.0 - 1.0) * env * amp;
+                        bufL[start + j] += sig * (1f - pan * 0.7f);
+                        bufR[start + j] += sig * (0.3f + pan * 0.7f);
+                    }
+                }
+            }
+
+            // Crossfade tail onto head for a completely seamless loop
+            for (int i = 0; i < crossSamples; i++)
+            {
+                float w = i / (float)crossSamples;
+                bufL[i] = bufL[i] * w + bufL[totalSamples + i] * (1f - w);
+                bufR[i] = bufR[i] * w + bufR[totalSamples + i] * (1f - w);
+            }
+
+            int dataBytes = totalSamples * 4;
+            var wav = new byte[44 + dataBytes];
+            using (var ms = new MemoryStream(wav))
+            using (var bw = new BinaryWriter(ms))
+            {
+                bw.Write(Encoding.ASCII.GetBytes("RIFF"));
+                bw.Write(36 + dataBytes);
+                bw.Write(Encoding.ASCII.GetBytes("WAVE"));
+                bw.Write(Encoding.ASCII.GetBytes("fmt "));
+                bw.Write(16);
+                bw.Write((short)1);
+                bw.Write((short)2);
+                bw.Write(sampleRate);
+                bw.Write(sampleRate * 4);
+                bw.Write((short)4);
+                bw.Write((short)16);
+                bw.Write(Encoding.ASCII.GetBytes("data"));
+                bw.Write(dataBytes);
+                for (int i = 0; i < totalSamples; i++)
+                {
+                    float sL = (float)Math.Tanh(bufL[i]);
+                    float sR = (float)Math.Tanh(bufR[i]);
+                    bw.Write((short)(sL * 32000f));
+                    bw.Write((short)(sR * 32000f));
+                }
+            }
+            return wav;
+        }
+    }
+
+    // Animated procedural weather overlay: light rain (1), snow (2), storm (3).
+    class WeatherWindow : ClickThroughWindow
+    {
+        struct Particle
+        {
+            public float X, Y, Vx, Vy, Size, Phase, Freq;
+            public int Layer; // 0 = far, 1 = mid, 2 = near
+        }
+
+        struct Splash
+        {
+            public float X, Y, Age, MaxAge, Radius;
+        }
+
+        struct BoltSeg
+        {
+            public float X1, Y1, X2, Y2;
+            public bool Branch;
+        }
+
+        readonly Random rnd = new Random();
+        Bitmap surface;
+        Graphics gfx;
+        Bitmap[] snowSprites; // 3 pre-rendered soft bokeh sprites (far, mid, near)
+        Size builtSize = Size.Empty;
+        Rectangle placed = Rectangle.Empty;
+        int mode;
+        int intensity = 60;
+        byte opacity;
+        float time;
+        float windGust;
+        Particle[] particles;
+        Splash[] splashes;
+        int splashCursor;
+        float splashTimer;
+        float lightningWait = 5f;
+        float lightningAge = -1f;
+        float lightningStrength;
+        BoltSeg[] bolt;
+
+        public int FramesPushed;
+
+        public WeatherWindow() { CreateHandle(); }
+
+        public void Place(Rectangle r, int weatherMode, int weatherIntensity, byte globalOpacity)
+        {
+            opacity = globalOpacity;
+            if (weatherMode <= 0 || globalOpacity == 0 || r.Width <= 0 || r.Height <= 0)
+            {
+                HideNow();
+                if (weatherMode <= 0) { mode = 0; Free(); }
+                return;
+            }
+
+            bool needRebuild = r.Size != builtSize || weatherMode != mode || weatherIntensity != intensity;
+            mode = weatherMode;
+            intensity = weatherIntensity;
+            placed = r;
+
+            if (needRebuild) Rebuild(r.Size);
+            if (!IsShown) DrawAndPush();
+            else if (!Native.IsTopmost(Handle))
+                Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            ShowNa();
+        }
+
+        public void SetOpacity(byte value)
+        {
+            if (value == opacity) return;
+            opacity = value;
+            if (value == 0) HideNow();
+            else if (IsShown) Native.PushOpacity(Handle, value);
+        }
+
+        public void Step(float dt)
+        {
+            if (!IsShown || surface == null || particles == null) return;
+            if (dt <= 0) return;
+            if (dt > 0.08f) dt = 0.08f;
+
+            time += dt;
+            int w = builtSize.Width, h = builtSize.Height;
+
+            // Organic wind gusts
+            float gustWave = (float)(Math.Sin(time * 0.42) * 0.6 + Math.Sin(time * 1.13 + 1.7) * 0.4);
+            windGust = mode == 3 ? gustWave * 140f : mode == 2 ? gustWave * 28f : gustWave * 45f;
+
+            if (mode == WeatherEngine.ModeSnow) // Snow
+            {
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    float sway = (float)Math.Sin(time * p.Freq + p.Phase) * (12f + p.Layer * 11f);
+                    float gustFactor = 0.45f + p.Layer * 0.35f;
+                    p.X += (p.Vx + sway + windGust * gustFactor) * dt;
+                    p.Y += p.Vy * dt;
+                    if (p.Y > h + 16)
+                    {
+                        p.Y = -16f - (float)rnd.NextDouble() * 24f;
+                        p.X = (float)rnd.NextDouble() * (w + 60) - 30f;
+                    }
+                    if (p.X < -24) p.X += w + 48;
+                    else if (p.X > w + 24) p.X -= w + 48;
+                    particles[i] = p;
+                }
+            }
+            else if (mode == WeatherEngine.ModeFireflies) // Fireflies (gentle wandering warm orbs)
+            {
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    p.X += (p.Vx + (float)Math.Sin(time * p.Freq + p.Phase) * 18f) * dt;
+                    p.Y += (p.Vy + (float)Math.Cos(time * (p.Freq * 0.8f) + p.Phase * 1.3f) * 14f) * dt;
+                    if (p.X < -20) p.X += w + 40;
+                    else if (p.X > w + 20) p.X -= w + 40;
+                    if (p.Y < -20) p.Y += h + 40;
+                    else if (p.Y > h + 20) p.Y -= h + 40;
+                    particles[i] = p;
+                }
+            }
+            else if (mode == WeatherEngine.ModeEmbers) // Embers (rising glowing sparks)
+            {
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    float turb = (float)Math.Sin(time * p.Freq + p.Phase) * (18f + p.Layer * 14f);
+                    p.X += (p.Vx + turb + windGust * 0.35f) * dt;
+                    p.Y -= p.Vy * dt; // rises upward!
+                    if (p.Y < -20)
+                    {
+                        p.Y = h + 12f + (float)rnd.NextDouble() * 30f;
+                        p.X = (float)rnd.NextDouble() * w;
+                    }
+                    if (p.X < -24) p.X += w + 48;
+                    else if (p.X > w + 24) p.X -= w + 48;
+                    particles[i] = p;
+                }
+            }
+            else if (mode == WeatherEngine.ModePetals) // Pandala Petals (tumbling diagonal drift)
+            {
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    float sway = (float)Math.Sin(time * p.Freq + p.Phase) * (22f + p.Layer * 14f);
+                    p.X += (p.Vx + sway + windGust * 0.45f) * dt;
+                    p.Y += (p.Vy + (float)Math.Cos(time * p.Freq * 1.4f + p.Phase) * 8f) * dt;
+                    if (p.Y > h + 20 || p.X < -30 || p.X > w + 30)
+                    {
+                        p.Y = -14f - (float)rnd.NextDouble() * 30f;
+                        p.X = (float)rnd.NextDouble() * (w + 140) - 40f;
+                    }
+                    particles[i] = p;
+                }
+            }
+            else if (mode == WeatherEngine.ModeMist) // Soft drifting mist wisps
+            {
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    p.X += p.Vx * dt;
+                    p.Y += (float)Math.Sin(time * p.Freq + p.Phase) * 4f * dt;
+                    float margin = p.Size * 1.2f;
+                    if (p.X > w + margin) p.X = -margin;
+                    else if (p.X < -margin) p.X = w + margin;
+                    particles[i] = p;
+                }
+            }
+            else // Light rain (1) or Storm (3)
+            {
+                float gustScale = mode == 3 ? 0.55f : 0.30f;
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    float vx = p.Vx + windGust * gustScale * (0.6f + p.Layer * 0.25f);
+                    p.X += vx * dt;
+                    p.Y += p.Vy * dt;
+                    if (p.Y > h + 32 || p.X < -80 || p.X > w + 80)
+                    {
+                        p.Y = -16f - (float)rnd.NextDouble() * (h * 0.20f);
+                        p.X = (float)rnd.NextDouble() * (w + 260) - 130f;
+                    }
+                    particles[i] = p;
+                }
+
+                // Isometric ground splashes with tiny rebound
+                if (splashes != null)
+                {
+                    for (int i = 0; i < splashes.Length; i++)
+                    {
+                        if (splashes[i].MaxAge > 0)
+                        {
+                            splashes[i].Age += dt;
+                            if (splashes[i].Age >= splashes[i].MaxAge) splashes[i].MaxAge = 0;
+                        }
+                    }
+
+                    float spawnRate = (mode == 3 ? 34f : 13f) * (0.4f + 0.7f * intensity / 100f);
+                    splashTimer += dt * spawnRate;
+                    while (splashTimer >= 1f)
+                    {
+                        splashTimer -= 1f;
+                        splashes[splashCursor] = new Splash
+                        {
+                            X = (float)(rnd.NextDouble() * w),
+                            Y = (float)(h * (0.20 + rnd.NextDouble() * 0.76)),
+                            Age = 0f,
+                            MaxAge = mode == 3 ? 0.26f : 0.34f,
+                            Radius = mode == 3 ? (5.5f + (float)rnd.NextDouble() * 5.5f) : (3.5f + (float)rnd.NextDouble() * 3.8f),
+                        };
+                        splashCursor = (splashCursor + 1) % splashes.Length;
+                    }
+                }
+
+                // Storm lightning + procedural branching bolt (rarer, scaled by intensity)
+                if (mode == 3)
+                {
+                    if (lightningAge >= 0f)
+                    {
+                        lightningAge += dt;
+                        if (lightningAge > 0.58f)
+                        {
+                            lightningAge = -1f;
+                            bolt = null;
+                            float kWait = intensity / 100f;
+                            float minWait = 24f - 15f * kWait; // 22.5s at 10%, 9s at 100%
+                            float spanWait = 20f - 10f * kWait;
+                            lightningWait = minWait + (float)rnd.NextDouble() * spanWait;
+                        }
+                    }
+                    else
+                    {
+                        lightningWait -= dt;
+                        if (lightningWait <= 0f)
+                        {
+                            lightningAge = 0f;
+                            lightningStrength = 0.55f + (float)rnd.NextDouble() * 0.40f;
+                            // Only draw a visible bolt when intensity >= 40% (and ~60% of flashes)
+                            float pan = (float)(0.18 + rnd.NextDouble() * 0.64);
+                            if (intensity >= 40 && rnd.NextDouble() < (0.35 + 0.45 * intensity / 100.0)) GenerateBolt(w, h);
+                            else bolt = null;
+                            // Trigger realistic synced thunderclap 0.45-1.35s after this visual flash!
+                            WeatherAudio.TriggerThunder(lightningStrength, pan);
+                        }
+                    }
+                }
+            }
+
+            DrawAndPush();
+        }
+
+        void GenerateBolt(int w, int h)
+        {
+            var segs = new List<BoltSeg>();
+            float x = (float)(w * (0.14 + rnd.NextDouble() * 0.72));
+            float y = 0f;
+            float targetH = (float)(h * (0.28 + rnd.NextDouble() * 0.24));
+            int steps = 10 + rnd.Next(5);
+            float stepY = targetH / steps;
+
+            for (int i = 0; i < steps; i++)
+            {
+                float nx = x + (float)((rnd.NextDouble() - 0.5) * 46.0);
+                float ny = y + stepY * (0.75f + (float)rnd.NextDouble() * 0.5f);
+                segs.Add(new BoltSeg { X1 = x, Y1 = y, X2 = nx, Y2 = ny, Branch = false });
+
+                // Fork a side branch occasionally
+                if (i >= 1 && i <= steps - 3 && rnd.NextDouble() < 0.38)
+                {
+                    float bx = nx, by = ny;
+                    float dir = rnd.NextDouble() < 0.5 ? -1f : 1f;
+                    int bSteps = 2 + rnd.Next(3);
+                    for (int b = 0; b < bSteps; b++)
+                    {
+                        float bnx = bx + dir * (14f + (float)rnd.NextDouble() * 24f);
+                        float bny = by + stepY * (0.55f + (float)rnd.NextDouble() * 0.45f);
+                        segs.Add(new BoltSeg { X1 = bx, Y1 = by, X2 = bnx, Y2 = bny, Branch = true });
+                        bx = bnx; by = bny;
+                    }
+                }
+                x = nx; y = ny;
+            }
+            bolt = segs.ToArray();
+        }
+
+        void DrawAndPush()
+        {
+            if (surface == null || gfx == null) return;
+            int w = builtSize.Width, h = builtSize.Height;
+            gfx.Clear(Color.Transparent);
+
+            float k = intensity / 100f;
+
+            // Subtle atmospheric mist/sky veil at top of window (TileFlipXY avoids GDI+ bottom-pixel seam)
+            if (mode == WeatherEngine.ModeRain || mode == WeatherEngine.ModeSnow || mode == WeatherEngine.ModeStorm)
+            {
+                int hazeH = Math.Max(40, h / 3);
+                Color hazeTop = mode == WeatherEngine.ModeSnow
+                    ? Color.FromArgb((int)(14 + 18 * k), 210, 228, 248)
+                    : mode == WeatherEngine.ModeStorm
+                        ? Color.FromArgb((int)(22 + 26 * k), 14, 22, 38)
+                        : Color.FromArgb((int)(10 + 14 * k), 28, 42, 64);
+                using (var haze = new LinearGradientBrush(new Rectangle(0, -1, w, hazeH + 2), hazeTop, Color.FromArgb(0, hazeTop), LinearGradientMode.Vertical))
+                {
+                    haze.WrapMode = WrapMode.TileFlipXY;
+                    gfx.FillRectangle(haze, 0, 0, w, hazeH);
+                }
+            }
+
+            // Storm lightning glow + branching bolt
+            if (mode == 3 && lightningAge >= 0f)
+            {
+                float flash = 0f;
+                if (lightningAge < 0.05f) flash = lightningAge / 0.05f;
+                else if (lightningAge < 0.13f) flash = 1f - (lightningAge - 0.05f) / 0.08f * 0.72f;
+                else if (lightningAge < 0.20f) flash = 0.28f + (lightningAge - 0.13f) / 0.07f * 0.65f;
+                else if (lightningAge < 0.58f) flash = 0.93f * (1f - (lightningAge - 0.20f) / 0.38f);
+
+                float fVal = flash * lightningStrength;
+                int fa = (int)Math.Round(fVal * (32f + 30f * k));
+                if (fa > 2)
+                {
+                    // Directional sky glow centered around the bolt
+                    using (var skyBrush = new LinearGradientBrush(
+                        new Rectangle(0, 0, w, h),
+                        Color.FromArgb(Math.Min(90, (int)(fa * 1.35f)), 200, 224, 255),
+                        Color.FromArgb(Math.Min(45, fa / 2), 185, 212, 248),
+                        LinearGradientMode.Vertical))
+                    {
+                        gfx.FillRectangle(skyBrush, 0, 0, w, h);
+                    }
+                }
+
+                // Draw the jagged bolt itself during the first ~0.34s
+                if (bolt != null && lightningAge < 0.36f)
+                {
+                    float boltAlpha = Math.Max(0f, Math.Min(1f, fVal * (1f - lightningAge / 0.36f) * 1.4f));
+                    int aGlow = Math.Min(160, (int)(boltAlpha * 115));
+                    int aMid = Math.Min(215, (int)(boltAlpha * 185));
+                    int aCore = Math.Min(255, (int)(boltAlpha * 245));
+                    if (aCore > 8)
+                    {
+                        gfx.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (var pGlow = new Pen(Color.FromArgb(aGlow, 130, 175, 255), 8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        using (var pMid = new Pen(Color.FromArgb(aMid, 195, 225, 255), 3.4f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        using (var pCore = new Pen(Color.FromArgb(aCore, 248, 252, 255), 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        using (var pBr = new Pen(Color.FromArgb(aMid / 2, 180, 215, 255), 1.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        {
+                            for (int i = 0; i < bolt.Length; i++)
+                            {
+                                BoltSeg s = bolt[i];
+                                if (s.Branch) gfx.DrawLine(pBr, s.X1, s.Y1, s.X2, s.Y2);
+                                else
+                                {
+                                    gfx.DrawLine(pGlow, s.X1, s.Y1, s.X2, s.Y2);
+                                    gfx.DrawLine(pMid, s.X1, s.Y1, s.X2, s.Y2);
+                                    gfx.DrawLine(pCore, s.X1, s.Y1, s.X2, s.Y2);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (mode == WeatherEngine.ModeSnow) // Snow with soft pre-rendered bokeh sprites
+            {
+                gfx.InterpolationMode = InterpolationMode.Bilinear;
+                gfx.CompositingQuality = CompositingQuality.HighSpeed;
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    Bitmap sp = snowSprites[p.Layer];
+                    float d = p.Size * 2.8f;
+                    gfx.DrawImage(sp, p.X - d * 0.5f, p.Y - d * 0.5f, d, d);
+                }
+            }
+            else if (mode == WeatherEngine.ModeFireflies) // Pulsing warm golden-green fireflies
+            {
+                gfx.InterpolationMode = InterpolationMode.Bilinear;
+                gfx.CompositingQuality = CompositingQuality.HighSpeed;
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    float pulse = 0.25f + 0.75f * (0.5f + 0.5f * (float)Math.Sin(time * (1.8f + p.Freq) + p.Phase));
+                    if (pulse < 0.28f) continue;
+                    Bitmap sp = snowSprites[p.Layer];
+                    float d = p.Size * (2.4f + 1.4f * pulse);
+                    gfx.DrawImage(sp, p.X - d * 0.5f, p.Y - d * 0.5f, d, d);
+                }
+            }
+            else if (mode == WeatherEngine.ModeEmbers) // Rising glowing orange-red embers
+            {
+                gfx.InterpolationMode = InterpolationMode.Bilinear;
+                gfx.CompositingQuality = CompositingQuality.HighSpeed;
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    float flicker = 0.65f + 0.35f * (float)Math.Sin(time * 9f + p.Phase * 3f);
+                    Bitmap sp = snowSprites[p.Layer];
+                    float d = p.Size * (2.2f + 0.8f * flicker);
+                    gfx.DrawImage(sp, p.X - d * 0.5f, p.Y - d * 0.5f, d, d);
+                }
+            }
+            else if (mode == WeatherEngine.ModePetals) // Rotating soft pink Pandala petals
+            {
+                gfx.SmoothingMode = SmoothingMode.AntiAlias;
+                int aFar = Math.Min(195, (int)(110 * (0.55f + 0.45f * k)));
+                int aMid = Math.Min(220, (int)(160 * (0.55f + 0.45f * k)));
+                int aNear = Math.Min(240, (int)(210 * (0.55f + 0.45f * k)));
+                using (var b0 = new SolidBrush(Color.FromArgb(aFar, 255, 198, 218)))
+                using (var b1 = new SolidBrush(Color.FromArgb(aMid, 255, 182, 210)))
+                using (var b2 = new SolidBrush(Color.FromArgb(aNear, 255, 212, 228)))
+                {
+                    for (int i = 0; i < particles.Length; i++)
+                    {
+                        Particle p = particles[i];
+                        float angle = (time * (32f + p.Freq * 28f) + p.Phase * 57f) % 360f;
+                        float flip = 0.45f + 0.55f * Math.Abs((float)Math.Cos(time * p.Freq * 1.5f + p.Phase));
+                        var st = gfx.Save();
+                        gfx.TranslateTransform(p.X, p.Y);
+                        gfx.RotateTransform(angle);
+                        float pw = p.Size * 1.9f;
+                        float ph = p.Size * 0.95f * flip;
+                        gfx.FillEllipse(p.Layer == 2 ? b2 : p.Layer == 1 ? b1 : b0, -pw * 0.5f, -ph * 0.5f, pw, ph);
+                        gfx.Restore(st);
+                    }
+                }
+            }
+            else if (mode == WeatherEngine.ModeMist) // Soft layered drifting fog wisps
+            {
+                gfx.InterpolationMode = InterpolationMode.Bilinear;
+                gfx.CompositingQuality = CompositingQuality.HighSpeed;
+                for (int i = 0; i < particles.Length; i++)
+                {
+                    Particle p = particles[i];
+                    Bitmap sp = snowSprites[p.Layer];
+                    float mw = p.Size * 2.4f;
+                    float mh = p.Size * 0.9f;
+                    gfx.DrawImage(sp, p.X - mw * 0.5f, p.Y - mh * 0.5f, mw, mh);
+                }
+            }
+            else // Tapered 3-layer anti-aliased rain (Light rain / Storm)
+            {
+                gfx.SmoothingMode = SmoothingMode.AntiAlias;
+                float streakScale = mode == 3 ? 0.036f : 0.028f;
+                float gustScale = mode == 3 ? 0.55f : 0.30f;
+
+                int[] headAlphas = mode == 3
+                    ? new[] { (int)(52 * (0.55f + 0.55f * k)), (int)(98 * (0.55f + 0.55f * k)), (int)(158 * (0.55f + 0.55f * k)) }
+                    : new[] { (int)(40 * (0.55f + 0.55f * k)), (int)(74 * (0.55f + 0.55f * k)), (int)(118 * (0.55f + 0.55f * k)) };
+
+                float[] widths = mode == 3 ? new[] { 0.85f, 1.15f, 1.55f } : new[] { 0.75f, 1.0f, 1.25f };
+
+                var tailPens = new Pen[3];
+                var headPens = new Pen[3];
+                try
+                {
+                    for (int l = 0; l < 3; l++)
+                    {
+                        int ah = Math.Min(230, headAlphas[l]);
+                        int at = Math.Max(8, ah / 3);
+                        tailPens[l] = new Pen(Color.FromArgb(at, 185, 212, 244), widths[l] * 0.8f);
+                        headPens[l] = new Pen(Color.FromArgb(ah, 218, 236, 255), widths[l]) { EndCap = LineCap.Round };
+                    }
+
+                    for (int i = 0; i < particles.Length; i++)
+                    {
+                        Particle p = particles[i];
+                        float vx = p.Vx + windGust * gustScale * (0.6f + p.Layer * 0.25f);
+                        float dx = vx * streakScale;
+                        float dy = p.Vy * streakScale;
+                        float mx = p.X - dx * 0.45f;
+                        float my = p.Y - dy * 0.45f;
+                        // Faint tapered tail + crisper bright head
+                        gfx.DrawLine(tailPens[p.Layer], mx, my, p.X - dx, p.Y - dy);
+                        gfx.DrawLine(headPens[p.Layer], p.X, p.Y, mx, my);
+                    }
+                }
+                finally
+                {
+                    for (int l = 0; l < 3; l++)
+                    {
+                        if (tailPens[l] != null) tailPens[l].Dispose();
+                        if (headPens[l] != null) headPens[l].Dispose();
+                    }
+                }
+
+                // Isometric splashes + subtle micro-rebound droplets
+                if (splashes != null)
+                {
+                    for (int i = 0; i < splashes.Length; i++)
+                    {
+                        Splash sp = splashes[i];
+                        if (sp.MaxAge <= 0) continue;
+                        float prog = sp.Age / sp.MaxAge;
+                        float fade = 1f - prog;
+                        int sa = (int)(fade * (mode == 3 ? 115 : 80) * (0.5f + 0.5f * k));
+                        if (sa <= 3) continue;
+                        float rx = sp.Radius * (0.30f + prog * 1.05f);
+                        float ry = rx * 0.42f;
+                        using (var spPen = new Pen(Color.FromArgb(Math.Min(190, sa), 212, 234, 255), 1f))
+                            gfx.DrawEllipse(spPen, sp.X - rx, sp.Y - ry, rx * 2f, ry * 2f);
+
+                        // Tiny upward rebound droplets in first half of splash
+                        if (prog < 0.65f)
+                        {
+                            float bounce = (float)Math.Sin(prog / 0.65f * Math.PI) * (mode == 3 ? 6.5f : 4.2f);
+                            float spread = prog * (mode == 3 ? 7f : 4.5f);
+                            using (var dotBrush = new SolidBrush(Color.FromArgb(Math.Min(200, (int)(sa * 1.15f)), 228, 242, 255)))
+                            {
+                                gfx.FillEllipse(dotBrush, sp.X - spread - 1f, sp.Y - bounce - 1f, 2f, 2f);
+                                gfx.FillEllipse(dotBrush, sp.X + spread - 0.8f, sp.Y - bounce * 0.8f - 0.8f, 1.8f, 1.8f);
+                            }
+                        }
+                    }
+                }
+            }
+
+            IntPtr hbmp = surface.GetHbitmap(Color.FromArgb(0));
+            Native.PushBitmap(Handle, hbmp, placed, opacity);
+            Native.DeleteObject(hbmp);
+            FramesPushed++;
+        }
+
+        void BuildGlowSprites(float k, Color core, Color edge, int[] alphas, int[] pxSizes)
+        {
+            FreeSnowSprites();
+            snowSprites = new Bitmap[3];
+            for (int l = 0; l < 3; l++)
+            {
+                int sz = pxSizes[l];
+                var bmp = new Bitmap(sz, sz, PixelFormat.Format32bppPArgb);
+                using (var g = Graphics.FromImage(bmp))
+                using (var path = new GraphicsPath())
+                {
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.Clear(Color.Transparent);
+                    path.AddEllipse(0, 0, sz - 1, sz - 1);
+                    using (var br = new PathGradientBrush(path))
+                    {
+                        br.CenterColor = Color.FromArgb(Math.Min(250, (int)(alphas[l] * (0.50f + 0.50f * k))), core);
+                        br.SurroundColors = new[] { Color.FromArgb(0, edge) };
+                        br.FocusScales = new PointF(0.24f, 0.24f);
+                        g.FillEllipse(br, 0, 0, sz - 1, sz - 1);
+                    }
+                }
+                snowSprites[l] = bmp;
+            }
+        }
+
+        void FreeSnowSprites()
+        {
+            if (snowSprites != null)
+            {
+                for (int i = 0; i < snowSprites.Length; i++)
+                    if (snowSprites[i] != null) snowSprites[i].Dispose();
+                snowSprites = null;
+            }
+        }
+
+        void Rebuild(Size size)
+        {
+            if (size != builtSize)
+            {
+                if (gfx != null) { gfx.Dispose(); gfx = null; }
+                if (surface != null) { surface.Dispose(); surface = null; }
+                surface = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppPArgb);
+                gfx = Graphics.FromImage(surface);
+                builtSize = size;
+            }
+
+            float areaScale = Math.Max(0.45f, Math.Min(2.2f, (size.Width * size.Height) / (1280f * 720f)));
+            float k = intensity / 100f;
+            if (mode == WeatherEngine.ModeSnow)
+                BuildGlowSprites(k, Color.FromArgb(250, 253, 255), Color.FromArgb(210, 232, 255), new[] { 115, 170, 225 }, new[] { 12, 18, 26 });
+            else if (mode == WeatherEngine.ModeFireflies)
+                BuildGlowSprites(k, Color.FromArgb(255, 245, 150), Color.FromArgb(180, 220, 70), new[] { 140, 200, 245 }, new[] { 16, 24, 34 });
+            else if (mode == WeatherEngine.ModeEmbers)
+                BuildGlowSprites(k, Color.FromArgb(255, 210, 95), Color.FromArgb(255, 75, 20), new[] { 150, 210, 250 }, new[] { 12, 18, 26 });
+            else if (mode == WeatherEngine.ModeMist)
+                BuildGlowSprites(k, Color.FromArgb(210, 222, 238), Color.FromArgb(180, 200, 225), new[] { 24, 36, 48 }, new[] { 64, 80, 96 });
+            else
+                FreeSnowSprites();
+
+            int baseCount = mode == WeatherEngine.ModeRain ? 115
+                          : mode == WeatherEngine.ModeSnow ? 125
+                          : mode == WeatherEngine.ModeStorm ? 235
+                          : mode == WeatherEngine.ModeFireflies ? 48
+                          : mode == WeatherEngine.ModeEmbers ? 75
+                          : mode == WeatherEngine.ModePetals ? 55
+                          : 16; // Mist
+            int count = mode == WeatherEngine.ModeMist
+                ? Math.Max(6, (int)Math.Round(baseCount * (0.4f + 0.8f * k)))
+                : Math.Max(8, (int)Math.Round(baseCount * areaScale * (0.08f + 1.05f * k * k)));
+
+            particles = new Particle[count];
+            for (int i = 0; i < count; i++)
+            {
+                double rLayer = rnd.NextDouble();
+                int layer = rLayer < 0.45 ? 0 : rLayer < 0.82 ? 1 : 2;
+                if (mode == WeatherEngine.ModeSnow)
+                {
+                    particles[i] = new Particle
+                    {
+                        X = (float)(rnd.NextDouble() * size.Width),
+                        Y = (float)(rnd.NextDouble() * size.Height),
+                        Vx = (float)(-6.0 - rnd.NextDouble() * 14.0),
+                        Vy = layer == 2 ? (60f + (float)rnd.NextDouble() * 34f)
+                           : layer == 1 ? (36f + (float)rnd.NextDouble() * 24f)
+                           : (18f + (float)rnd.NextDouble() * 16f),
+                        Size = layer == 2 ? (4.4f + (float)rnd.NextDouble() * 2.8f)
+                             : layer == 1 ? (2.6f + (float)rnd.NextDouble() * 1.8f)
+                             : (1.4f + (float)rnd.NextDouble() * 1.1f),
+                        Phase = (float)(rnd.NextDouble() * Math.PI * 2.0),
+                        Freq = 0.7f + (float)rnd.NextDouble() * 0.9f,
+                        Layer = layer,
+                    };
+                }
+                else if (mode == WeatherEngine.ModeFireflies)
+                {
+                    particles[i] = new Particle
+                    {
+                        X = (float)(rnd.NextDouble() * size.Width),
+                        Y = (float)(rnd.NextDouble() * size.Height),
+                        Vx = (float)((rnd.NextDouble() - 0.5) * 16.0),
+                        Vy = (float)((rnd.NextDouble() - 0.5) * 14.0),
+                        Size = layer == 2 ? (4.5f + (float)rnd.NextDouble() * 3.0f)
+                             : layer == 1 ? (3.0f + (float)rnd.NextDouble() * 1.8f)
+                             : (1.8f + (float)rnd.NextDouble() * 1.2f),
+                        Phase = (float)(rnd.NextDouble() * Math.PI * 2.0),
+                        Freq = 0.6f + (float)rnd.NextDouble() * 1.1f,
+                        Layer = layer,
+                    };
+                }
+                else if (mode == WeatherEngine.ModeEmbers)
+                {
+                    particles[i] = new Particle
+                    {
+                        X = (float)(rnd.NextDouble() * size.Width),
+                        Y = (float)(rnd.NextDouble() * size.Height),
+                        Vx = (float)(-10.0 + rnd.NextDouble() * 24.0),
+                        Vy = layer == 2 ? (68f + (float)rnd.NextDouble() * 44f)
+                           : layer == 1 ? (42f + (float)rnd.NextDouble() * 28f)
+                           : (22f + (float)rnd.NextDouble() * 18f),
+                        Size = layer == 2 ? (3.4f + (float)rnd.NextDouble() * 2.2f)
+                             : layer == 1 ? (2.2f + (float)rnd.NextDouble() * 1.4f)
+                             : (1.3f + (float)rnd.NextDouble() * 0.9f),
+                        Phase = (float)(rnd.NextDouble() * Math.PI * 2.0),
+                        Freq = 1.2f + (float)rnd.NextDouble() * 1.8f,
+                        Layer = layer,
+                    };
+                }
+                else if (mode == WeatherEngine.ModePetals)
+                {
+                    particles[i] = new Particle
+                    {
+                        X = (float)(rnd.NextDouble() * size.Width),
+                        Y = (float)(rnd.NextDouble() * size.Height),
+                        Vx = (float)(-22.0 - rnd.NextDouble() * 28.0),
+                        Vy = layer == 2 ? (48f + (float)rnd.NextDouble() * 28f)
+                           : layer == 1 ? (32f + (float)rnd.NextDouble() * 20f)
+                           : (18f + (float)rnd.NextDouble() * 14f),
+                        Size = layer == 2 ? (5.2f + (float)rnd.NextDouble() * 2.6f)
+                             : layer == 1 ? (3.8f + (float)rnd.NextDouble() * 1.8f)
+                             : (2.4f + (float)rnd.NextDouble() * 1.2f),
+                        Phase = (float)(rnd.NextDouble() * Math.PI * 2.0),
+                        Freq = 0.9f + (float)rnd.NextDouble() * 1.1f,
+                        Layer = layer,
+                    };
+                }
+                else if (mode == WeatherEngine.ModeMist)
+                {
+                    particles[i] = new Particle
+                    {
+                        X = (float)(rnd.NextDouble() * size.Width),
+                        Y = (float)(size.Height * (0.15 + rnd.NextDouble() * 0.78)),
+                        Vx = (10f + (float)rnd.NextDouble() * 18f) * (layer == 2 ? 1.3f : 0.8f),
+                        Size = 180f + (float)rnd.NextDouble() * 220f,
+                        Phase = (float)(rnd.NextDouble() * Math.PI * 2.0),
+                        Freq = 0.25f + (float)rnd.NextDouble() * 0.35f,
+                        Layer = layer,
+                    };
+                }
+                else // Light rain (1) or Storm (3)
+                {
+                    float speed = mode == WeatherEngine.ModeStorm
+                        ? (layer == 2 ? 1180f + (float)rnd.NextDouble() * 340f
+                         : layer == 1 ? 860f + (float)rnd.NextDouble() * 240f
+                         : 580f + (float)rnd.NextDouble() * 180f)
+                        : (layer == 2 ? 760f + (float)rnd.NextDouble() * 220f
+                         : layer == 1 ? 540f + (float)rnd.NextDouble() * 170f
+                         : 360f + (float)rnd.NextDouble() * 130f);
+                    float windRatio = mode == WeatherEngine.ModeStorm ? -0.32f : -0.18f;
+                    particles[i] = new Particle
+                    {
+                        X = (float)(rnd.NextDouble() * (size.Width + 240) - 120),
+                        Y = (float)(rnd.NextDouble() * size.Height),
+                        Vx = speed * windRatio,
+                        Vy = speed,
+                        Layer = layer,
+                    };
+                }
+            }
+
+            splashes = (mode == WeatherEngine.ModeRain || mode == WeatherEngine.ModeStorm) ? new Splash[mode == WeatherEngine.ModeStorm ? 34 : 18] : null;
+            splashCursor = 0;
+            splashTimer = 0f;
+            lightningAge = -1f;
+            bolt = null;
+            lightningWait = (12f - 7f * k) + (float)rnd.NextDouble() * (14f - 6f * k);
+        }
+
+        void Free()
+        {
+            FreeSnowSprites();
+            if (gfx != null) { gfx.Dispose(); gfx = null; }
+            if (surface != null) { surface.Dispose(); surface = null; }
+            builtSize = Size.Empty;
+            particles = null;
+            splashes = null;
+            bolt = null;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            Free();
+            base.Dispose(disposing);
+        }
+    }
+
     // The filter over one game window: a magnifier "shader" host, or a colored veil.
     class Overlay : ClickThroughWindow
     {
@@ -1885,6 +3305,7 @@ namespace Penombre
         public readonly IntPtr MagWindow;
         public readonly VignetteWindow Vignette;
         public readonly GrainWindow Grain;
+        public readonly WeatherWindow Weather;
         public Rectangle Placed = Rectangle.Empty;
         public string RegionKey;
         public string RegionInfo = "-";
@@ -1912,6 +3333,7 @@ namespace Penombre
             Vignette.Owner = this; // owned windows: always drawn above the filter
             Grain = new GrainWindow();
             Grain.Owner = this;
+            Weather = new WeatherWindow();
         }
 
         public void ApplyLook(Look look)
@@ -1928,26 +3350,37 @@ namespace Penombre
         }
 
         // r: game area on screen. region: visible part, in local coordinates (null = all of it).
-        public void Place(Rectangle r, Region region, string key, Graphics g)
+        public void Place(Rectangle r, Region region, string key, Graphics g, bool showFilter, int weatherMode, byte weatherOpacity)
         {
-            ShowNa();
-            if (r != Placed)
+            if (showFilter)
             {
-                Native.SetWindowPos(Handle, Native.HWND_TOPMOST, r.X, r.Y, r.Width, r.Height, Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
-                if (UsesShader) Native.MoveWindow(MagWindow, 0, 0, r.Width, r.Height, false);
-                Placed = r;
-                RegionKey = null;
+                ShowNa();
+                if (r != Placed)
+                {
+                    Native.SetWindowPos(Handle, Native.HWND_TOPMOST, r.X, r.Y, r.Width, r.Height, Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+                    if (UsesShader) Native.MoveWindow(MagWindow, 0, 0, r.Width, r.Height, false);
+                    Placed = r;
+                    RegionKey = null;
+                }
+                else if (!Native.IsTopmost(Handle))
+                {
+                    Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+                }
+
+                if (LastLook != null)
+                {
+                    Vignette.Place(r, Settings.VignetteColor, LastLook.VignetteOpacity);
+                    Grain.Place(r, Settings.Grain, LastLook.GrainOpacity);
+                }
             }
-            else if (!Native.IsTopmost(Handle))
+            else
             {
-                Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER);
+                HideNow();
+                Vignette.HideNow();
+                Grain.HideNow();
             }
 
-            if (LastLook != null)
-            {
-                Vignette.Place(r, Settings.VignetteColor, LastLook.VignetteOpacity);
-                Grain.Place(r, Settings.Grain, LastLook.GrainOpacity);
-            }
+            Weather.Place(r, weatherMode, Settings.WeatherIntensity, weatherOpacity);
 
             if (key != RegionKey)
             {
@@ -1955,13 +3388,17 @@ namespace Penombre
                 Native.SetWindowRgn(Handle, region == null ? IntPtr.Zero : region.GetHrgn(g), true);
                 Native.SetWindowRgn(Vignette.Handle, region == null ? IntPtr.Zero : region.GetHrgn(g), true);
                 Native.SetWindowRgn(Grain.Handle, region == null ? IntPtr.Zero : region.GetHrgn(g), true);
+                Native.SetWindowRgn(Weather.Handle, region == null ? IntPtr.Zero : region.GetHrgn(g), true);
                 RegionKey = key;
             }
 
             // Paint now: posted render messages would otherwise keep WM_PAINT waiting,
             // and a filter just shown or cut would stay invisible.
-            Native.UpdateWindow(Handle);
-            if (UsesShader) Native.UpdateWindow(MagWindow);
+            if (showFilter)
+            {
+                Native.UpdateWindow(Handle);
+                if (UsesShader) Native.UpdateWindow(MagWindow);
+            }
         }
 
         public void HideAll()
@@ -1969,6 +3406,7 @@ namespace Penombre
             HideNow();
             Vignette.HideNow();
             Grain.HideNow();
+            Weather.HideNow();
         }
 
         // Shader: redraw the game area through the color matrix (one frame).
@@ -1981,7 +3419,7 @@ namespace Penombre
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { Vignette.Dispose(); Grain.Dispose(); }
+            if (disposing) { Vignette.Dispose(); Grain.Dispose(); Weather.Dispose(); }
             base.Dispose(disposing);
         }
     }
@@ -2108,7 +3546,7 @@ namespace Penombre
     {
         const int FastInterval = 15;    // ~60 Hz while a shader is on screen or something is animating
         const int IdleInterval = 100;   // otherwise
-        const int ScanEveryMs = 1000, SafetyLayoutMs = 500, AutoEveryMs = 5000, GrainEveryMs = 83, PeekFadeMs = 120;
+        const int ScanEveryMs = 1000, SafetyLayoutMs = 500, AutoEveryMs = 5000, GrainEveryMs = 83, WeatherEveryMs = 20, PeekFadeMs = 120;
 
         readonly Dictionary<IntPtr, Overlay> overlays = new Dictionary<IntPtr, Overlay>();
         readonly HashSet<IntPtr> ownWindows = new HashSet<IntPtr>();
@@ -2125,7 +3563,9 @@ namespace Penombre
         bool layoutDirty = true, forceLook = true, quickFade, peeking;
         int peekKey;
         long peekStart;
-        long lastTick, lastScan = -ScanEveryMs, lastLayout, lastAuto = -AutoEveryMs, lastGrain, lastErrorLog = -10000;
+        long lastTick, lastScan = -ScanEveryMs, lastLayout, lastAuto = -AutoEveryMs, lastGrain, lastWeather, lastErrorLog = -10000;
+        int lastWeatherMode = -1;
+        byte lastWeatherOpacity;
         int frame;
         IntPtr lastGameForeground = IntPtr.Zero;
         readonly RenderPump pump;
@@ -2241,6 +3681,21 @@ namespace Penombre
                 bool morphing = UpdateLooks(now, fading || forceLook);
                 forceLook = false;
 
+                WeatherEngine.Step(dt, now);
+                int wMode = WeatherEngine.EffectiveMode;
+                float wBase = !Settings.Enabled || Paused || peeking ? 0f : Settings.WeatherIndependent ? 1f : shown;
+                byte wOpacity = wMode > 0 ? (byte)Math.Max(0, Math.Min(255, Math.Round(wBase * WeatherEngine.EffectiveFade * 255))) : (byte)0;
+                if (wMode != lastWeatherMode || (wOpacity == 0) != (lastWeatherOpacity == 0))
+                {
+                    lastWeatherMode = wMode;
+                    layoutDirty = true;
+                }
+                if (wOpacity != lastWeatherOpacity)
+                {
+                    lastWeatherOpacity = wOpacity;
+                    foreach (var o in overlays.Values) o.Weather.SetOpacity(wOpacity);
+                }
+
                 if (layoutDirty || now - lastLayout >= SafetyLayoutMs)
                 {
                     layoutDirty = false;
@@ -2249,10 +3704,11 @@ namespace Penombre
                 }
 
                 // Shader frames are drawn by the render pump (see RenderFrames).
-                bool rendering = false, grain = false;
+                bool rendering = false, grain = false, weather = false;
                 foreach (var o in overlays.Values)
                 {
                     if (o.Grain.IsShown) grain = true;
+                    if (o.Weather.IsShown) weather = true;
                     if (o.IsShown && o.UsesShader) rendering = true;
                 }
                 if (grain && now - lastGrain >= GrainEveryMs)
@@ -2260,8 +3716,15 @@ namespace Penombre
                     lastGrain = now;
                     foreach (var o in overlays.Values) o.Grain.NextFrame();
                 }
+                if (weather && now - lastWeather >= WeatherEveryMs)
+                {
+                    float wdt = lastWeather == 0 ? (WeatherEveryMs / 1000f) : (now - lastWeather) / 1000f;
+                    lastWeather = now;
+                    foreach (var o in overlays.Values) o.Weather.Step(wdt);
+                }
+                WeatherAudio.Update(wMode, WeatherEngine.EffectiveFade, weather);
 
-                int interval = rendering || fading || morphing || grain || peeking ? FastInterval : IdleInterval;
+                int interval = rendering || fading || morphing || grain || weather || peeking ? FastInterval : IdleInterval;
                 if (timer.Interval != interval) timer.Interval = interval;
                 pump.Active = rendering;
             }
@@ -2383,7 +3846,7 @@ namespace Penombre
         void RefreshOwnWindows()
         {
             ownWindows.Clear();
-            foreach (var o in overlays.Values) { ownWindows.Add(o.Handle); ownWindows.Add(o.Vignette.Handle); ownWindows.Add(o.Grain.Handle); }
+            foreach (var o in overlays.Values) { ownWindows.Add(o.Handle); ownWindows.Add(o.Vignette.Handle); ownWindows.Add(o.Grain.Handle); ownWindows.Add(o.Weather.Handle); }
 
             // A shader must never capture a filter, a vignette or a grain layer (its own included),
             // otherwise the darkening would be applied again on every frame.
@@ -2398,7 +3861,8 @@ namespace Penombre
         void Layout()
         {
             if (overlays.Count == 0) return;
-            if (shown <= 0)
+            bool weatherOn = lastWeatherMode > 0 && lastWeatherOpacity > 0;
+            if (shown <= 0 && !weatherOn)
             {
                 foreach (var o in overlays.Values) { o.HideAll(); o.RegionInfo = "off"; }
                 return;
@@ -2472,8 +3936,9 @@ namespace Penombre
                 }
                 o.RegionInfo = full ? "full" : scans.Length + " rect(s)";
                 bool wasShown = o.IsShown;
-                o.Place(area, full ? null : visible, key, g);
-                if (!wasShown && o.LastLook != null) o.ApplyLook(o.LastLook); // vignette / grain opacity
+                int wModeForWin = (Settings.WeatherOnlyForeground && fg != t) ? 0 : lastWeatherMode;
+                o.Place(area, full ? null : visible, key, g, shown > 0, wModeForWin, lastWeatherOpacity);
+                if (!wasShown && shown > 0 && o.LastLook != null) o.ApplyLook(o.LastLook); // vignette / grain opacity
             }
         }
 
@@ -2581,7 +4046,7 @@ namespace Penombre
             sb.AppendLine("Magnification API: " + (Mag.Ready ? "ready" : "unavailable") + " - settings: " + (Settings.IsPortable ? "portable" : "%APPDATA%"));
             sb.AppendLine("Default: enabled=" + Settings.Enabled + " render=" + (Settings.Shader ? "shader" : "veil")
                 + " preset=" + Settings.PresetIndex + " intensity=" + Settings.Intensity + " vignette=" + Settings.Vignette
-                + " grain=" + Settings.Grain + " process=" + Settings.ProcessName + " onlyForeground=" + Settings.OnlyForeground);
+                + " grain=" + Settings.Grain + " weather=" + Settings.Weather + "(" + Settings.WeatherIntensity + "%) process=" + Settings.ProcessName + " onlyForeground=" + Settings.OnlyForeground);
             bool sunOk;
             int[] times = DayCycle.Times(DateTime.Now, out sunOk);
             sb.AppendLine("Auto=" + Settings.Auto + (Settings.SunMode ? " sun " + Settings.SunCity + (sunOk ? "" : " (no sunset today)") : " fixed")
@@ -2629,6 +4094,7 @@ namespace Penombre
 
         public void Dispose()
         {
+            WeatherAudio.Stop();
             timer.Stop();
             timer.Dispose();
             pump.Dispose();
@@ -2826,9 +4292,10 @@ namespace Penombre
         PresetPicker presetBox;
         Label presetName;
         PreviewBox preview;
-        ComboBox vignetteBox, renderBox, grainBox;
-        GameSlider bright, sat, temp, lift, intensity;
-        Label brightV, satV, tempV, liftV, intensityV;
+        ComboBox vignetteBox, renderBox, grainBox, weatherBox;
+        GameSlider bright, sat, temp, lift, intensity, weatherIntensity, weatherVolume;
+        Label brightV, satV, tempV, liftV, intensityV, weatherIntensityV, weatherVolumeV, weatherStatus;
+        CheckBox weatherIndepBox, weatherSoundBox;
         Panel vColorSwatch;
         // Schedule
         CheckBox autoBox, duskBox;
@@ -2847,15 +4314,13 @@ namespace Penombre
         Button accForget;
         // Display
         IconChoice[] iconChoices;
-        CheckBox zonesBox, zonesAnchor, zonesScale, onlyFgBox, iconAutoBox;
+        CheckBox zonesBox, zonesAnchor, zonesScale, onlyFgBox, weatherOnlyFgBox, iconAutoBox;
         Label zonesInfo;
         // Shortcuts
         HotkeyBox[] hotkeyBoxes;
         Label[] hotkeyStatus;
         // General
-        CheckBox startupBox, portableBox, updatesBox;
-        Label updateLabel;
-        GameButton updateGet;
+        CheckBox startupBox, portableBox;
         Label folderLabel;
 
         readonly Timer stateTimer;
@@ -3114,6 +4579,19 @@ namespace Penombre
             grainBox = Combo(200);
             for (int i = 0; i < 3; i++) grainBox.Items.Add(T.S("g" + i));
             Row(t, T.S("grain"), grainBox);
+            weatherBox = Combo(250);
+            for (int i = 0; i < WeatherEngine.ModeCount; i++) weatherBox.Items.Add(T.S("w" + i));
+            Row(t, T.S("weather"), weatherBox);
+            weatherStatus = new Label { AutoSize = true, ForeColor = Theme.GreenHi, Font = Theme.Strong(8.5f), Margin = new Padding(Theme.Px(3), 0, Theme.Px(3), Theme.Px(4)) };
+            Row(t, "", weatherStatus);
+            weatherIntensity = Slider(10, 100, 5, out weatherIntensityV);
+            Row(t, T.S("wIntensity"), Flow(weatherIntensity, weatherIntensityV));
+            weatherIndepBox = Check(T.S("wIndep"));
+            Row(t, "", weatherIndepBox);
+            weatherSoundBox = Check(T.S("wSound"));
+            Row(t, "", weatherSoundBox);
+            weatherVolume = Slider(5, 100, 5, out weatherVolumeV);
+            Row(t, T.S("wVolume"), Flow(weatherVolume, weatherVolumeV));
             renderBox = Combo(250);
             renderBox.Items.Add(T.S("shader"));
             renderBox.Items.Add(T.S("veil"));
@@ -3151,6 +4629,11 @@ namespace Penombre
             intensity.ValueChanged += (s, e) => { if (!loading) { Settings.Intensity = intensity.Value; Commit(); } };
             vignetteBox.SelectedIndexChanged += (s, e) => { if (!loading) { Settings.Vignette = vignetteBox.SelectedIndex; Commit(); } };
             grainBox.SelectedIndexChanged += (s, e) => { if (!loading) { Settings.Grain = grainBox.SelectedIndex; Commit(); } };
+            weatherBox.SelectedIndexChanged += (s, e) => { if (!loading) { Settings.Weather = weatherBox.SelectedIndex; Commit(); } };
+            weatherIntensity.ValueChanged += (s, e) => { if (!loading) { Settings.WeatherIntensity = weatherIntensity.Value; Commit(); } };
+            weatherIndepBox.CheckedChanged += (s, e) => { if (!loading) { Settings.WeatherIndependent = weatherIndepBox.Checked; Commit(); } };
+            weatherSoundBox.CheckedChanged += (s, e) => { if (!loading) { Settings.WeatherSound = weatherSoundBox.Checked; Commit(); } };
+            weatherVolume.ValueChanged += (s, e) => { if (!loading) { Settings.WeatherVolume = weatherVolume.Value; Commit(); } };
             vChoose.Click += (s, e) =>
             {
                 using (var dlg = new ColorDialog { Color = Settings.VignetteColor, FullOpen = true })
@@ -3341,20 +4824,24 @@ namespace Penombre
             Section(t, T.S("sZones"));
             zonesBox = Check(T.S("zonesKeep")); Row(t, "", zonesBox);
             var zonesButton = new GameButton(T.S("zonesEdit"), GameButton.Kind.Normal);
+            var zonesDofusBtn = new GameButton(T.S("zonesDofus"), GameButton.Kind.Normal);
             zonesInfo = Muted("");
             zonesInfo.Margin = new Padding(Theme.Px(8), Theme.Px(10), Theme.Px(3), Theme.Px(3));
-            Row(t, "", Flow(zonesButton, zonesInfo));
+            Row(t, "", Flow(zonesButton, zonesDofusBtn, zonesInfo));
             zonesAnchor = Check(T.S("zonesAnchor")); Row(t, "", zonesAnchor);
             zonesScale = Check(T.S("zonesScale")); Row(t, "", zonesScale);
             Hint(t, T.S("zonesHint"), 1);
             Section(t, T.S("sBehavior"));
             onlyFgBox = Check(T.S("onlyFg")); Row(t, "", onlyFgBox);
+            weatherOnlyFgBox = Check(T.S("wOnlyFg")); Row(t, "", weatherOnlyFgBox);
 
             zonesBox.CheckedChanged += (s, e) => { if (!loading) { Settings.ZonesEnabled = zonesBox.Checked; Commit(); } };
             zonesAnchor.CheckedChanged += (s, e) => { if (!loading) { Settings.ZonesAnchored = zonesAnchor.Checked; Commit(); } };
             zonesScale.CheckedChanged += (s, e) => { if (!loading) { Settings.ZonesScale = zonesScale.Checked; Commit(); } };
             onlyFgBox.CheckedChanged += (s, e) => { if (!loading) { Settings.OnlyForeground = onlyFgBox.Checked; Commit(); } };
+            weatherOnlyFgBox.CheckedChanged += (s, e) => { if (!loading) { Settings.WeatherOnlyForeground = weatherOnlyFgBox.Checked; Commit(); } };
             zonesButton.Click += (s, e) => EditZones();
+            zonesDofusBtn.Click += (s, e) => { Settings.ApplyDofus3HudZones(); LoadAll(); Commit(); };
         }
 
         void BuildShortcuts(TableLayoutPanel t)
@@ -3380,16 +4867,6 @@ namespace Penombre
             Section(t, T.S("sWindows"));
             startupBox = Check(T.S("startup")); Row(t, "", startupBox);
             portableBox = Check(T.S("portable")); Row(t, "", portableBox);
-            updatesBox = Check(T.S("updCheck")); Row(t, "", updatesBox);
-            var updateNow = new GameButton(T.S("updNow"), GameButton.Kind.Normal);
-            updateGet = new GameButton(string.Format(T.S("updSee"), "0.0.0"), GameButton.Kind.Normal) { Visible = false };
-            updateLabel = Muted("");
-            updateLabel.MaximumSize = new Size(Theme.Px(360), 0);
-            Row(t, "", Flow(updateNow, updateGet));
-            Row(t, "", updateLabel);
-            updatesBox.CheckedChanged += (s, e) => { if (!loading) { Settings.CheckUpdates = updatesBox.Checked; Commit(); } };
-            updateNow.Click += (s, e) => Updates.Check();
-            updateGet.Click += (s, e) => Updates.OpenPage();
             folderLabel = Muted("");
             folderLabel.MaximumSize = new Size(Theme.Px(360), 0);
             var openFolder = new GameButton(T.S("openFolder"), GameButton.Kind.Normal);
@@ -3400,6 +4877,29 @@ namespace Penombre
             var import = new GameButton(T.S("import"), GameButton.Kind.Normal);
             var log = new GameButton(T.S("openLog"), GameButton.Kind.Normal);
             Row(t, "", Flow(export, import, log));
+            var copyCode = new GameButton(T.S("copyCode"), GameButton.Kind.Normal);
+            var pasteCode = new GameButton(T.S("pasteCode"), GameButton.Kind.Normal);
+            Row(t, "", Flow(copyCode, pasteCode));
+            copyCode.Click += (s, e) =>
+            {
+                try { Clipboard.SetText(Settings.ExportShareCode()); MessageBox.Show(this, T.S("codeCopied"), "Pénombre", MessageBoxButtons.OK, MessageBoxIcon.Information); }
+                catch (Exception ex) { Log.Error("Copy share code", ex); }
+            };
+            pasteCode.Click += (s, e) =>
+            {
+                try
+                {
+                    string txt = Clipboard.ContainsText() ? Clipboard.GetText() : "";
+                    if (Settings.ImportShareCode(txt))
+                    {
+                        LoadAll();
+                        Commit();
+                        MessageBox.Show(this, T.S("codeOk"), "Pénombre", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    else MessageBox.Show(this, T.S("codeBad"), "Pénombre", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                catch (Exception ex) { Log.Error("Paste share code", ex); }
+            };
             var reset = new GameButton(T.S("resetAll"), GameButton.Kind.Normal);
             Row(t, "", reset);
             Hint(t, T.S("resetHint"), 1);
@@ -3549,6 +5049,11 @@ namespace Penombre
             intensity.Value = Settings.Intensity;
             vignetteBox.SelectedIndex = Settings.Vignette;
             grainBox.SelectedIndex = Settings.Grain;
+            weatherBox.SelectedIndex = Settings.Weather;
+            weatherIntensity.Value = Settings.WeatherIntensity;
+            weatherIndepBox.Checked = Settings.WeatherIndependent;
+            weatherSoundBox.Checked = Settings.WeatherSound;
+            weatherVolume.Value = Settings.WeatherVolume;
             renderBox.SelectedIndex = Settings.Shader ? 0 : 1;
             renderBox.Enabled = Mag.Ready;
 
@@ -3572,13 +5077,12 @@ namespace Penombre
             zonesAnchor.Checked = Settings.ZonesAnchored;
             zonesScale.Checked = Settings.ZonesScale;
             onlyFgBox.Checked = Settings.OnlyForeground;
+            weatherOnlyFgBox.Checked = Settings.WeatherOnlyForeground;
 
             for (int i = 0; i < Shortcuts.Count; i++) hotkeyBoxes[i].Value = Settings.Hotkeys[i];
 
             startupBox.Checked = Startup.IsEnabled();
             portableBox.Checked = Settings.IsPortable;
-            updatesBox.Checked = Settings.CheckUpdates;
-            RefreshUpdate();
             loading = false;
             RefreshAccounts();
             UpdateLabels();
@@ -3655,6 +5159,15 @@ namespace Penombre
             tempV.ForeColor = temp.Value < 0 ? Color.FromArgb(0x7c, 0xc0, 0xf2) : temp.Value > 0 ? Color.FromArgb(0xf2, 0xa8, 0x6c) : Theme.Text;
             liftV.Text = lift.Value + " %";
             intensityV.Text = intensity.Value + " %";
+            weatherIntensityV.Text = weatherIntensity.Value + " %";
+            weatherVolumeV.Text = weatherVolume.Value + " %";
+            weatherIntensity.Enabled = Settings.Weather > 0;
+            weatherIndepBox.Enabled = Settings.Weather > 0;
+            weatherSoundBox.Enabled = Settings.Weather > 0;
+            weatherVolume.Enabled = Settings.Weather > 0 && Settings.WeatherSound;
+            string ws = WeatherEngine.StatusText();
+            weatherStatus.Text = ws;
+            weatherStatus.Visible = ws.Length > 0;
             accIntensityV.Text = accIntensity.Value + " %";
             vColorSwatch.BackColor = Settings.VignetteColor;
             fadeV.Text = fade.Value == 0 ? T.S("instant") : (fade.Value / 1000.0).ToString("0.0") + " s";
@@ -3681,20 +5194,7 @@ namespace Penombre
             if (preview != null) preview.Invalidate();
         }
 
-        public void RefreshUpdate()
-        {
-            switch (Updates.Status)
-            {
-                case Updates.State.Checking: updateLabel.Text = T.S("updChecking"); break;
-                case Updates.State.UpToDate: updateLabel.Text = T.S("updLatest"); break;
-                case Updates.State.Newer: updateLabel.Text = string.Format(T.S("updNew"), Updates.Latest); break;
-                case Updates.State.Failed: updateLabel.Text = T.S("updFail"); break;
-                default: updateLabel.Text = ""; break;
-            }
-            updateLabel.ForeColor = Updates.Status == Updates.State.Newer ? Theme.GreenHi : Theme.Muted;
-            updateGet.Visible = Updates.Status == Updates.State.Newer;
-            if (updateGet.Visible) updateGet.Text = string.Format(T.S("updSee"), Updates.Latest);
-        }
+        public void RefreshUpdate() { }
 
         void ShowIconChoices()
         {
@@ -3752,13 +5252,10 @@ namespace Penombre
         string registeredHotkeys = "";
         TrayState? currentState;
         int currentIconKey = -1;
-        ToolStripMenuItem enableItem, autoItem, presetMenu, intensityMenu, vignetteMenu, accountsMenu, updateItem;
-        readonly Timer updateTimer;
+        ToolStripMenuItem enableItem, autoItem, scenesMenu, presetMenu, intensityMenu, vignetteMenu, weatherMenu, accountsMenu;
         readonly Timer pauseTimer = new Timer { Interval = 1000 };
         DateTime pauseUntil;
         ToolStripMenuItem pauseMenu, pauseInfo, resumeItem;
-        string announced;   // version already announced in a balloon
-        bool balloonIsUpdate;
         SettingsForm settingsForm;
         bool warnedShader;
 
@@ -3797,21 +5294,9 @@ namespace Penombre
             pauseTimer.Tick += (s, e) => { if (DateTime.Now >= pauseUntil) Resume(); };
             T.LanguageChanged += OnLanguageChanged;
 
-            // Update check: a moment after start, then once a day (never in the self-test).
-            Updates.Changed += OnUpdates;
-            tray.BalloonTipClicked += (s, e) => { if (balloonIsUpdate) Updates.OpenPage(); };
-            updateTimer = new Timer { Interval = 15000 };
-            updateTimer.Tick += (s, e) =>
-            {
-                updateTimer.Interval = 24 * 60 * 60 * 1000;
-                if (Settings.CheckUpdates && !Program.SelfTestMode) Updates.Check();
-            };
-            updateTimer.Start();
-
             RefreshUi();
             string tip = string.Format(T.S("help"), Shortcuts.Format(Settings.Hotkeys[Shortcuts.Toggle]), Shortcuts.Format(Settings.Hotkeys[Shortcuts.Peek]));
             if (failedHotkeys.Count > 0) tip += "\n" + T.S("noHotkeys") + FailedNames();
-            balloonIsUpdate = false;
             tray.ShowBalloonTip(5000, "Pénombre " + Program.Version, tip, ToolTipIcon.None);
         }
 
@@ -3842,7 +5327,6 @@ namespace Penombre
             BuildMenu();
             if (old != null) old.Dispose();
             RefreshUi();
-            OnUpdates();
             if (settingsForm != null && !settingsForm.IsDisposed)
             {
                 SettingsForm form = settingsForm;
@@ -3860,27 +5344,7 @@ namespace Penombre
             }
         }
 
-        void OnUpdates()
-        {
-            bool newer = Updates.Status == Updates.State.Newer;
-            updateItem.Visible = newer;
-            if (newer)
-            {
-                updateItem.Text = string.Format(T.S("updMenu"), Updates.Latest);
-                if (announced != Updates.Latest)
-                {
-                    announced = Updates.Latest;
-                    Balloon(string.Format(T.S("updBalloon"), Updates.Latest), true);
-                }
-            }
-            if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.RefreshUpdate();
-        }
-
-        void Balloon(string text, bool update)
-        {
-            balloonIsUpdate = update;
-            tray.ShowBalloonTip(update ? 8000 : 4000, "Pénombre", text, ToolTipIcon.None);
-        }
+        // Update checks removed (updates managed via Bworkshop).
 
         void RegisterHotkeys()
         {
@@ -3933,6 +5397,10 @@ namespace Penombre
                     else Settings.PresetIndex = (Settings.PresetIndex + 1) % Preset.Count;
                     Settings.Enabled = true;
                     break;
+                case Shortcuts.Weather:
+                    Settings.Weather = (Settings.Weather + 1) % WeatherEngine.ModeCount;
+                    if (Settings.Weather > 0) Settings.Enabled = true;
+                    break;
                 default: return;
             }
             Changed();
@@ -3979,6 +5447,33 @@ namespace Penombre
             autoItem = new ToolStripMenuItem(T.S("auto"));
             autoItem.Click += (s, e) => Command(Shortcuts.Auto);
 
+            scenesMenu = new ToolStripMenuItem(T.S("scenes"));
+            int[,] scenes =
+            {
+                { 0, 80, WeatherEngine.ModeRain, 55 },      // Nuit pluvieuse
+                { 1, 70, WeatherEngine.ModeSnow, 65 },      // Frigost Neige
+                { 2, 75, WeatherEngine.ModeEmbers, 65 },    // Brâkmar Braises
+                { 0, 75, WeatherEngine.ModeFireflies, 60 }, // Forêt Lucioles
+                { 5, 55, WeatherEngine.ModePetals, 55 },    // Pandala Pétales
+                { 5, 45, WeatherEngine.ModeNone, 60 },      // Confort jour
+            };
+            for (int i = 0; i < scenes.GetLength(0); i++)
+            {
+                int pr = scenes[i, 0], inten = scenes[i, 1], wm = scenes[i, 2], wi = scenes[i, 3];
+                var it = new ToolStripMenuItem(T.S("sc" + i));
+                it.Click += (s, e) =>
+                {
+                    Settings.PresetIndex = pr;
+                    Settings.Intensity = inten;
+                    Settings.Weather = wm;
+                    Settings.WeatherIntensity = wi;
+                    Settings.Enabled = true;
+                    Changed();
+                    RefreshSettings();
+                };
+                scenesMenu.DropDownItems.Add(it);
+            }
+
             presetMenu = new ToolStripMenuItem(T.S("mood"));
             for (int i = 0; i < Preset.Count; i++)
             {
@@ -4007,6 +5502,15 @@ namespace Penombre
                 vignetteMenu.DropDownItems.Add(it);
             }
 
+            weatherMenu = new ToolStripMenuItem(T.S("weather"));
+            for (int i = 0; i < WeatherEngine.ModeCount; i++)
+            {
+                int idx = i;
+                var it = new ToolStripMenuItem(T.S("w" + i));
+                it.Click += (s, e) => { Settings.Weather = idx; if (idx > 0) Settings.Enabled = true; Changed(); RefreshSettings(); };
+                weatherMenu.DropDownItems.Add(it);
+            }
+
             pauseMenu = new ToolStripMenuItem(T.S("pause"));
             pauseInfo = new ToolStripMenuItem { Enabled = false, Visible = false };
             resumeItem = new ToolStripMenuItem(T.S("resume")) { Visible = false };
@@ -4032,7 +5536,7 @@ namespace Penombre
             var diag = new ToolStripMenuItem(T.S("diag"));
             diag.Click += (s, e) =>
             {
-                try { Clipboard.SetText(overlays.Diagnostics()); balloonIsUpdate = false; tray.ShowBalloonTip(2000, "Pénombre", T.S("diagDone"), ToolTipIcon.None); }
+                try { Clipboard.SetText(overlays.Diagnostics()); tray.ShowBalloonTip(2000, "Pénombre", T.S("diagDone"), ToolTipIcon.None); }
                 catch (Exception ex) { Log.Error("Diagnostics", ex); }
             };
 
@@ -4042,17 +5546,15 @@ namespace Penombre
             var quit = new ToolStripMenuItem(T.S("quit"));
             quit.Click += (s, e) => Application.Exit();
 
-            updateItem = new ToolStripMenuItem { Visible = false, ForeColor = Theme.GreenHi };
-            updateItem.Click += (s, e) => Updates.OpenPage();
-            menu.Items.Add(updateItem);
-
             menu.Items.Add(enableItem);
             menu.Items.Add(autoItem);
             menu.Items.Add(pauseMenu);
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(scenesMenu);
             menu.Items.Add(presetMenu);
             menu.Items.Add(intensityMenu);
             menu.Items.Add(vignetteMenu);
+            menu.Items.Add(weatherMenu);
             menu.Items.Add(accountsMenu);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(settings);
@@ -4062,8 +5564,7 @@ namespace Penombre
             menu.Opening += (s, e) => RefreshUi();
             menu.Font = Theme.Body(9.5f);
             settings.Font = Theme.Strong(9.5f);
-            updateItem.Font = Theme.Strong(9.5f);
-            foreach (ToolStripMenuItem sub in new[] { pauseMenu, presetMenu, intensityMenu, vignetteMenu, accountsMenu }) sub.DropDown.Font = menu.Font;
+            foreach (ToolStripMenuItem sub in new[] { pauseMenu, scenesMenu, presetMenu, intensityMenu, vignetteMenu, weatherMenu, accountsMenu }) sub.DropDown.Font = menu.Font;
             tray.ContextMenuStrip = menu;
         }
 
@@ -4142,14 +5643,15 @@ namespace Penombre
             autoItem.ShortcutKeyDisplayString = HotkeyText(Shortcuts.Auto);
             presetMenu.ShortcutKeyDisplayString = HotkeyText(Shortcuts.Preset);
             vignetteMenu.ShortcutKeyDisplayString = HotkeyText(Shortcuts.Vignette);
+            weatherMenu.ShortcutKeyDisplayString = HotkeyText(Shortcuts.Weather);
             for (int i = 0; i < presetMenu.DropDownItems.Count; i++) ((ToolStripMenuItem)presetMenu.DropDownItems[i]).Checked = i == Settings.PresetIndex;
             for (int i = 0; i < vignetteMenu.DropDownItems.Count; i++) ((ToolStripMenuItem)vignetteMenu.DropDownItems[i]).Checked = i == Settings.Vignette;
+            for (int i = 0; i < weatherMenu.DropDownItems.Count; i++) ((ToolStripMenuItem)weatherMenu.DropDownItems[i]).Checked = i == Settings.Weather;
             foreach (ToolStripMenuItem it in intensityMenu.DropDownItems) it.Checked = (int)it.Tag == Settings.Intensity;
 
             if (Settings.Shader && (overlays.ShaderFailed || !Mag.Ready) && !warnedShader)
             {
                 warnedShader = true;
-                balloonIsUpdate = false;
                 tray.ShowBalloonTip(4000, "Pénombre", T.S("noShader"), ToolTipIcon.Warning);
             }
         }
@@ -4186,10 +5688,8 @@ namespace Penombre
         public void Dispose()
         {
             stateTimer.Dispose();
-            updateTimer.Dispose();
             pauseTimer.Dispose();
             T.LanguageChanged -= OnLanguageChanged;
-            Updates.Changed -= OnUpdates;
             if (settingsForm != null && !settingsForm.IsDisposed) settingsForm.Dispose();
             hotkeys.Dispose();
             overlays.Dispose();
